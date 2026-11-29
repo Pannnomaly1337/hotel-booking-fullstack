@@ -17,6 +17,8 @@ import { formatTHB } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
 import { useRoomType, type RoomTypeWithAvailability } from "@/lib/hooks/use-rooms";
 import { useCreateBooking } from "@/lib/hooks/use-bookings";
+import { usePricingQuote } from "@/lib/hooks/use-pricing";
+import { PricePreview } from "@/components/price-preview";
 import type { PublicUser } from "@repo/types";
 
 const schema = z
@@ -53,6 +55,7 @@ function BookingPanel({
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -69,6 +72,10 @@ function BookingPanel({
     },
   });
 
+  const checkIn = watch("checkIn");
+  const checkOut = watch("checkOut");
+  const quote = usePricingQuote(room.id, checkIn, checkOut);
+
   const onSubmit = async (v: FormValues) => {
     setErr(null);
     try {
@@ -76,7 +83,7 @@ function BookingPanel({
         roomTypeId: room.id,
         ...v,
       });
-      router.push(`/bookings/${booking.id}`); // ไปหน้าสรุป + จ่าย (W3)
+      router.push(`/bookings/${booking.id}`);
     } catch (e) {
       const msg =
         (e as AxiosError<{ message?: string }>)?.response?.data?.message ??
@@ -145,6 +152,16 @@ function BookingPanel({
         <Input id="specialRequest" {...register("specialRequest")} />
       </div>
 
+      {quote.data ? (
+        <PricePreview quote={quote.data} />
+      ) : quote.isFetching ? (
+        <p className="text-center text-xs text-faint">Calculating price…</p>
+      ) : (
+        <p className="text-center text-xs text-faint">
+          Pick your dates to see the price.
+        </p>
+      )}
+
       <Button
         type="submit"
         className="w-full"
@@ -152,9 +169,6 @@ function BookingPanel({
       >
         {createBooking.isPending ? "Reserving…" : "Reserve"}
       </Button>
-      <p className="text-center text-xs text-faint">
-        Taxes &amp; total are confirmed on the next step.
-      </p>
     </form>
   );
 }
@@ -171,7 +185,6 @@ function RoomDetailContent() {
     adults: sp.get("adults") ?? "2",
   };
 
-  // login แล้วเด้งกลับมาหน้าห้องนี้ (พร้อม query วัน/คน) เพื่อจองต่อได้เลย
   const qs = sp.toString();
   const signInHref = `/login?next=${encodeURIComponent(
     `/rooms/${slug}${qs ? `?${qs}` : ""}`,
@@ -191,7 +204,6 @@ function RoomDetailContent() {
 
   return (
     <main className="grid grid-cols-1 gap-10 px-6 py-10 md:px-18 lg:grid-cols-[1.4fr_1fr]">
-      {/* left: room info */}
       <div>
         <div className="mb-6 h-80 rounded-2xl border border-border bg-[#241a3a]" />
         <h1 className="font-display text-3xl font-semibold">{room.name}</h1>
@@ -215,7 +227,6 @@ function RoomDetailContent() {
         )}
       </div>
 
-      {/* right: booking panel */}
       <div className="h-fit rounded-2xl border border-border bg-surface p-6 lg:sticky lg:top-6">
         <div className="mb-5">
           <span className="font-display text-2xl font-semibold text-brand-light">
