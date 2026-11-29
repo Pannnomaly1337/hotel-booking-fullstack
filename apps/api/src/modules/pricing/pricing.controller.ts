@@ -1,7 +1,20 @@
-import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import { Public } from "../../common/decorators/public.decorator";
+import { Roles } from "../../common/decorators/roles.decorator";
 import { PricingService } from "./pricing.service";
 import { QuotePricingDto } from "./dto/quote-pricing.dto";
+import { CreatePricingRuleDto } from "./dto/create-pricing-rule.dto";
+import { UpdatePricingRuleDto } from "./dto/update-pricing-rule.dto";
 
 @Controller("pricing")
 export class PricingController {
@@ -21,6 +34,41 @@ export class PricingController {
       checkIn,
       checkOut,
     });
+    return { success: true, data };
+  }
+
+  @Roles("manager", "admin")
+  @Post("rules")
+  async createRule(@Body() dto: CreatePricingRuleDto) {
+    const data = await this.pricing.createRule(dto);
+    return { success: true, data };
+  }
+
+  @Roles("manager", "admin")
+  @Get("rules")
+  async listRules() {
+    const data = await this.pricing.listRules();
+    return { success: true, data };
+  }
+
+  @Roles("manager", "admin")
+  @Get("rules/:id")
+  async getRule(@Param("id") id: string) {
+    const data = await this.pricing.getRule(id);
+    return { success: true, data };
+  }
+
+  @Roles("manager", "admin")
+  @Patch("rules/:id")
+  async updateRule(@Param("id") id: string, @Body() dto: UpdatePricingRuleDto) {
+    const data = await this.pricing.updateRule(id, dto);
+    return { success: true, data };
+  }
+
+  @Roles("manager", "admin")
+  @Delete("rules/:id")
+  async deleteRule(@Param("id") id: string) {
+    const data = await this.pricing.deleteRule(id);
     return { success: true, data };
   }
 }

@@ -1,6 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, PricingRule, PricingRuleType, BookingStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
+import { CreatePricingRuleDto } from "./dto/create-pricing-rule.dto";
+import { UpdatePricingRuleDto } from "./dto/update-pricing-rule.dto";
 
 const MAX_INCREASE = new Prisma.Decimal("1.00");
 const ONE = new Prisma.Decimal(1);
@@ -139,6 +141,103 @@ export class PricingService {
       appliedRules,
       currency: "THB",
     };
+  }
+
+  async createRule(dto: CreatePricingRuleDto): Promise<PricingRule> {
+    this.assertLeadTimeBounds(dto);
+    await this.assertRoomTypeExists(dto.roomTypeId);
+    return this.prisma.pricingRule.create({ data: this.buildCreateData(dto) });
+  }
+
+  async listRules(): Promise<PricingRule[]> {
+    return this.prisma.pricingRule.findMany({
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+    });
+  }
+
+  async getRule(id: string): Promise<PricingRule> {
+    const rule = await this.prisma.pricingRule.findUnique({ where: { id } });
+    if (!rule) throw new NotFoundException("Pricing rule not found");
+    return rule;
+  }
+
+  async updateRule(id: string, dto: UpdatePricingRuleDto): Promise<PricingRule> {
+    await this.getRule(id);
+    if (dto.roomTypeId !== undefined) await this.assertRoomTypeExists(dto.roomTypeId);
+    return this.prisma.pricingRule.update({ where: { id }, data: this.buildUpdateData(dto) });
+  }
+
+  async deleteRule(id: string): Promise<{ id: string }> {
+    await this.getRule(id);
+    await this.prisma.pricingRule.delete({ where: { id } });
+    return { id };
+  }
+
+  private assertLeadTimeBounds(dto: CreatePricingRuleDto): void {
+    if (
+      dto.type === PricingRuleType.lead_time &&
+      dto.minLeadDays == null &&
+      dto.maxLeadDays == null
+    ) {
+      throw new BadRequestException("lead_time rule requires minLeadDays or maxLeadDays");
+    }
+  }
+
+  private async assertRoomTypeExists(roomTypeId?: string): Promise<void> {
+    if (!roomTypeId) return;
+    const rt = await this.prisma.roomType.findUnique({
+      where: { id: roomTypeId },
+      select: { id: true },
+    });
+    if (!rt) throw new BadRequestException("roomTypeId does not exist");
+  }
+
+  private buildCreateData(dto: CreatePricingRuleDto): Prisma.PricingRuleUncheckedCreateInput {
+    const data: Prisma.PricingRuleUncheckedCreateInput = {
+      name: dto.name,
+      type: dto.type,
+      adjustmentPct: new Prisma.Decimal(dto.adjustmentPct),
+      priority: dto.priority ?? 0,
+      active: dto.active ?? true,
+      roomTypeId: dto.roomTypeId ?? null,
+    };
+    switch (dto.type) {
+      case PricingRuleType.date_range:
+        data.startDate = new Date(dto.startDate!);
+        data.endDate = new Date(dto.endDate!);
+        break;
+      case PricingRuleType.day_of_week:
+        data.daysOfWeek = dto.daysOfWeek!;
+        break;
+      case PricingRuleType.length_of_stay:
+        data.minNights = dto.minNights!;
+        break;
+      case PricingRuleType.occupancy:
+        data.minOccupancy = new Prisma.Decimal(dto.minOccupancy!);
+        break;
+      case PricingRuleType.lead_time:
+        data.minLeadDays = dto.minLeadDays ?? null;
+        data.maxLeadDays = dto.maxLeadDays ?? null;
+        break;
+    }
+    return data;
+  }
+
+  private buildUpdateData(dto: UpdatePricingRuleDto): Prisma.PricingRuleUncheckedUpdateInput {
+    const data: Prisma.PricingRuleUncheckedUpdateInput = {};
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.adjustmentPct !== undefined) data.adjustmentPct = new Prisma.Decimal(dto.adjustmentPct);
+    if (dto.priority !== undefined) data.priority = dto.priority;
+    if (dto.active !== undefined) data.active = dto.active;
+    if (dto.roomTypeId !== undefined) data.roomTypeId = dto.roomTypeId;
+    if (dto.startDate !== undefined) data.startDate = new Date(dto.startDate);
+    if (dto.endDate !== undefined) data.endDate = new Date(dto.endDate);
+    if (dto.daysOfWeek !== undefined) data.daysOfWeek = dto.daysOfWeek;
+    if (dto.minNights !== undefined) data.minNights = dto.minNights;
+    if (dto.minLeadDays !== undefined) data.minLeadDays = dto.minLeadDays;
+    if (dto.maxLeadDays !== undefined) data.maxLeadDays = dto.maxLeadDays;
+    if (dto.minOccupancy !== undefined) data.minOccupancy = new Prisma.Decimal(dto.minOccupancy);
+    return data;
   }
 
   private eachNight(checkIn: Date, checkOut: Date): Date[] {
