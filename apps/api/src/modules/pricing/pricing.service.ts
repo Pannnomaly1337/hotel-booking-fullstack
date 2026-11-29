@@ -1,0 +1,226 @@
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma, PricingRule, PricingRuleType, BookingStatus } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+
+const MAX_INCREASE = new Prisma.Decimal("1.00");
+const ONE = new Prisma.Decimal(1);
+const HUNDRED = new Prisma.Decimal(100);
+
+const OCCUPYING: BookingStatus[] = [
+  BookingStatus.pending,
+  BookingStatus.confirmed,
+  BookingStatus.checked_in,
+];
+
+const PER_NIGHT: PricingRuleType[] = [
+  PricingRuleType.date_range,
+  PricingRuleType.day_of_week,
+  PricingRuleType.occupancy,
+];
+
+export interface NightPrice {
+  date: string;
+  baseRate: Prisma.Decimal;
+  finalRate: Prisma.Decimal;
+  occupancyPct: number;
+  appliedRuleIds: string[];
+  clamped: "floor" | "ceiling" | null;
+}
+
+export interface PricingQuote {
+  roomTypeId: string;
+  nights: number;
+  basePrice: Prisma.Decimal;
+  flatSubtotal: Prisma.Decimal;
+  roomSubtotal: Prisma.Decimal;
+  perNight: NightPrice[];
+  appliedRules: { id: string; name: string; type: PricingRuleType; adjustmentPct: Prisma.Decimal }[];
+  currency: string;
+}
+
+@Injectable()
+export class PricingService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async quoteStay(params: {
+    roomTypeId: string;
+    checkIn: Date;
+    checkOut: Date;
+    bookingDate?: Date;
+  }): Promise<PricingQuote> {
+    const { roomTypeId, checkIn, checkOut } = params;
+    const bookingDate = params.bookingDate ?? new Date();
+
+    const roomType = await this.prisma.roomType.findUnique({ where: { id: roomTypeId } });
+    if (!roomType) throw new NotFoundException("Room type not found");
+
+    const basePrice = roomType.basePrice;
+    const baseCost = roomType.baseCost;
+    const ceiling = basePrice.mul(ONE.add(MAX_INCREASE));
+
+    const nights = this.eachNight(checkIn, checkOut);
+    const nightCount = nights.length;
+
+    const leadDays = Math.max(
+      0,
+      Math.floor((this.dateOnly(checkIn).getTime() - this.dateOnly(bookingDate).getTime()) / 86_400_000),
+    );
+
+    const rules = await this.prisma.pricingRule.findMany({
+      where: { active: true, OR: [{ roomTypeId }, { roomTypeId: null }] },
+      orderBy: { priority: "desc" },
+    });
+
+    const hasOccupancyRule = rules.some((r) => r.type === PricingRuleType.occupancy);
+    const occByNight = hasOccupancyRule
+      ? await this.occupancyByNight(roomTypeId, nights)
+      : new Map<string, number>();
+
+    const bookingRules = rules.filter(
+      (r) => !PER_NIGHT.includes(r.type) && this.matchesBooking(r, nightCount, leadDays),
+    );
+
+    const appliedRuleIds = new Set<string>();
+    const perNight: NightPrice[] = [];
+    let roomSubtotal = new Prisma.Decimal(0);
+
+    for (const night of nights) {
+      const key = this.key(night);
+      const occ = occByNight.get(key) ?? 0;
+
+      const matched = rules.filter(
+        (r) => PER_NIGHT.includes(r.type) && this.matchesNight(r, night, occ),
+      );
+      matched.push(...bookingRules);
+
+      const winners = new Map<PricingRuleType, PricingRule>();
+      for (const r of matched) if (!winners.has(r.type)) winners.set(r.type, r);
+
+      let factor = ONE;
+      for (const r of winners.values()) {
+        factor = factor.mul(ONE.add(r.adjustmentPct.div(HUNDRED)));
+        appliedRuleIds.add(r.id);
+      }
+      let rate = basePrice.mul(factor);
+
+      let clamped: "floor" | "ceiling" | null = null;
+      if (rate.gt(ceiling)) {
+        rate = ceiling;
+        clamped = "ceiling";
+      }
+      if (baseCost && rate.lt(baseCost)) {
+        rate = baseCost;
+        clamped = "floor";
+      }
+      rate = rate.toDecimalPlaces(2);
+
+      roomSubtotal = roomSubtotal.add(rate);
+      perNight.push({
+        date: key,
+        baseRate: basePrice,
+        finalRate: rate,
+        occupancyPct: Math.round(occ),
+        appliedRuleIds: [...winners.values()].map((r) => r.id),
+        clamped,
+      });
+    }
+
+    const appliedRules = rules
+      .filter((r) => appliedRuleIds.has(r.id))
+      .map((r) => ({ id: r.id, name: r.name, type: r.type, adjustmentPct: r.adjustmentPct }));
+
+    return {
+      roomTypeId,
+      nights: nightCount,
+      basePrice,
+      flatSubtotal: basePrice.mul(nightCount).toDecimalPlaces(2),
+      roomSubtotal: roomSubtotal.toDecimalPlaces(2),
+      perNight,
+      appliedRules,
+      currency: "THB",
+    };
+  }
+
+  private eachNight(checkIn: Date, checkOut: Date): Date[] {
+    const out: Date[] = [];
+    const d = this.dateOnly(checkIn);
+    const end = this.dateOnly(checkOut);
+    while (d < end) {
+      out.push(new Date(d));
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  }
+
+  private dateOnly(d: Date): Date {
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  }
+
+  private key(d: Date): string {
+    return d.toISOString().slice(0, 10);
+  }
+
+  private async occupancyByNight(roomTypeId: string, nights: Date[]): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    if (nights.length === 0) return map;
+
+    const totalRooms = await this.prisma.room.count({ where: { roomTypeId } });
+    if (totalRooms === 0) {
+      for (const n of nights) map.set(this.key(n), 0);
+      return map;
+    }
+
+    const stayStart = nights[0];
+    const stayEnd = new Date(nights[nights.length - 1]);
+    stayEnd.setUTCDate(stayEnd.getUTCDate() + 1);
+
+    const bookings = await this.prisma.booking.findMany({
+      where: {
+        roomTypeId,
+        status: { in: OCCUPYING },
+        checkIn: { lt: stayEnd },
+        checkOut: { gt: stayStart },
+      },
+      select: { checkIn: true, checkOut: true },
+    });
+
+    for (const n of nights) {
+      const next = new Date(n);
+      next.setUTCDate(n.getUTCDate() + 1);
+      let count = 0;
+      for (const b of bookings) {
+        if (b.checkIn < next && b.checkOut > n) count++;
+      }
+      map.set(this.key(n), Math.min(100, (count / totalRooms) * 100));
+    }
+    return map;
+  }
+
+  private matchesNight(rule: PricingRule, night: Date, occupancyPct: number): boolean {
+    switch (rule.type) {
+      case PricingRuleType.date_range:
+        if (!rule.startDate || !rule.endDate) return false;
+        return night >= this.dateOnly(rule.startDate) && night <= this.dateOnly(rule.endDate);
+      case PricingRuleType.day_of_week:
+        return rule.daysOfWeek.includes(night.getUTCDay());
+      case PricingRuleType.occupancy:
+        return rule.minOccupancy != null && occupancyPct >= Number(rule.minOccupancy);
+      default:
+        return false;
+    }
+  }
+
+  private matchesBooking(rule: PricingRule, nights: number, leadDays: number): boolean {
+    switch (rule.type) {
+      case PricingRuleType.length_of_stay:
+        return rule.minNights != null && nights >= rule.minNights;
+      case PricingRuleType.lead_time:
+        return (
+          (rule.minLeadDays == null || leadDays >= rule.minLeadDays) &&
+          (rule.maxLeadDays == null || leadDays <= rule.maxLeadDays)
+        );
+      default:
+        return false;
+    }
+  }
+}

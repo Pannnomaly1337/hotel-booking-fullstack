@@ -9,14 +9,15 @@ import { randomBytes } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RoomsService } from "../rooms/rooms.service";
 import { PaymentsService } from "../payments/payments.service";
+import { PricingService } from "../pricing/pricing.service";
 import { LockService } from "../../redis/lock.service";
 import { assertCanAccess } from "../../common/auth/ownership.util";
 import { AuthUser } from "../../common/decorators/current-user.decorator";
 import { CreateBookingDto } from "./dto/create-booking.dto";
 import { CheckInDto } from "./dto/check-in.dto";
 
-const TAX_RATE = new Prisma.Decimal("0.07"); // VAT 7%
-const SERVICE_RATE = new Prisma.Decimal("0.10"); // service charge 10%
+const TAX_RATE = new Prisma.Decimal("0.07");
+const SERVICE_RATE = new Prisma.Decimal("0.10");
 const PENDING_HOLD_MINUTES = 15;
 const STAFF_ROLES = ["frontdesk", "manager", "admin"] as const;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -41,6 +42,7 @@ export class BookingsService {
     private readonly rooms: RoomsService,
     private readonly lock: LockService,
     private readonly payments: PaymentsService,
+    private readonly pricing: PricingService,
   ) {}
 
   private async validateAndPrice(dto: CreateBookingDto): Promise<PricedBooking> {
@@ -71,7 +73,13 @@ export class BookingsService {
       (checkOut.getTime() - checkIn.getTime()) / MS_PER_DAY,
     );
 
-    const roomSubtotal = roomType.basePrice.mul(nights).toDecimalPlaces(2);
+    const quote = await this.pricing.quoteStay({
+      roomTypeId: roomType.id,
+      checkIn,
+      checkOut,
+      bookingDate: new Date(),
+    });
+    const roomSubtotal = quote.roomSubtotal;
     const taxAmount = roomSubtotal.mul(TAX_RATE).toDecimalPlaces(2);
     const serviceCharge = roomSubtotal.mul(SERVICE_RATE).toDecimalPlaces(2);
     const totalAmount = roomSubtotal
@@ -199,9 +207,16 @@ export class BookingsService {
   }
 
   async findAll(filters: { status?: BookingStatus }) {
+    const orderBy =
+      filters.status === BookingStatus.confirmed
+        ? [{ checkIn: "asc" as const }, { createdAt: "asc" as const }]
+        : filters.status === BookingStatus.checked_in
+          ? [{ checkOut: "asc" as const }, { createdAt: "asc" as const }]
+          : { updatedAt: "desc" as const };
+
     return this.prisma.booking.findMany({
       where: { status: filters.status },
-      orderBy: [{ checkIn: "asc" }, { createdAt: "desc" }],
+      orderBy,
       include: { roomType: { select: { name: true, slug: true } } },
     });
   }
