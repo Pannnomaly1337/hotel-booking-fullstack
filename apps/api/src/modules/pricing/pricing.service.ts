@@ -3,6 +3,8 @@ import { Prisma, PricingRule, PricingRuleType, BookingStatus } from "@prisma/cli
 import { PrismaService } from "../../prisma/prisma.service";
 import { CreatePricingRuleDto } from "./dto/create-pricing-rule.dto";
 import { UpdatePricingRuleDto } from "./dto/update-pricing-rule.dto";
+import { AuditService } from "../audit/audit.service";
+import type { AuditActor } from "../audit/audit.types";
 
 const MAX_INCREASE = new Prisma.Decimal("1.00");
 const ONE = new Prisma.Decimal(1);
@@ -21,7 +23,7 @@ const PER_NIGHT: PricingRuleType[] = [
 ];
 
 export interface NightPrice {
-  date: string;
+  date: string; // YYYY-MM-DD
   baseRate: Prisma.Decimal;
   finalRate: Prisma.Decimal;
   occupancyPct: number;
@@ -42,7 +44,10 @@ export interface PricingQuote {
 
 @Injectable()
 export class PricingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async quoteStay(params: {
     roomTypeId: string;
@@ -62,7 +67,6 @@ export class PricingService {
 
     const nights = this.eachNight(checkIn, checkOut);
     const nightCount = nights.length;
-
     const leadDays = Math.max(
       0,
       Math.floor((this.dateOnly(checkIn).getTime() - this.dateOnly(bookingDate).getTime()) / 86_400_000),
@@ -89,7 +93,6 @@ export class PricingService {
     for (const night of nights) {
       const key = this.key(night);
       const occ = occByNight.get(key) ?? 0;
-
       const matched = rules.filter(
         (r) => PER_NIGHT.includes(r.type) && this.matchesNight(r, night, occ),
       );
@@ -97,14 +100,12 @@ export class PricingService {
 
       const winners = new Map<PricingRuleType, PricingRule>();
       for (const r of matched) if (!winners.has(r.type)) winners.set(r.type, r);
-
       let factor = ONE;
       for (const r of winners.values()) {
         factor = factor.mul(ONE.add(r.adjustmentPct.div(HUNDRED)));
         appliedRuleIds.add(r.id);
       }
       let rate = basePrice.mul(factor);
-
       let clamped: "floor" | "ceiling" | null = null;
       if (rate.gt(ceiling)) {
         rate = ceiling;
@@ -143,10 +144,18 @@ export class PricingService {
     };
   }
 
-  async createRule(dto: CreatePricingRuleDto): Promise<PricingRule> {
+  async createRule(dto: CreatePricingRuleDto, actor?: AuditActor): Promise<PricingRule> {
     this.assertLeadTimeBounds(dto);
     await this.assertRoomTypeExists(dto.roomTypeId);
-    return this.prisma.pricingRule.create({ data: this.buildCreateData(dto) });
+    const rule = await this.prisma.pricingRule.create({ data: this.buildCreateData(dto) });
+    this.audit.record({
+      actor,
+      action: "created",
+      entity: "pricing_rule",
+      entityId: rule.id,
+      after: rule,
+    });
+    return rule;
   }
 
   async listRules(): Promise<PricingRule[]> {
@@ -161,15 +170,38 @@ export class PricingService {
     return rule;
   }
 
-  async updateRule(id: string, dto: UpdatePricingRuleDto): Promise<PricingRule> {
-    await this.getRule(id);
+  async updateRule(
+    id: string,
+    dto: UpdatePricingRuleDto,
+    actor?: AuditActor,
+  ): Promise<PricingRule> {
+    const before = await this.getRule(id);
     if (dto.roomTypeId !== undefined) await this.assertRoomTypeExists(dto.roomTypeId);
-    return this.prisma.pricingRule.update({ where: { id }, data: this.buildUpdateData(dto) });
+    const after = await this.prisma.pricingRule.update({
+      where: { id },
+      data: this.buildUpdateData(dto),
+    });
+    this.audit.record({
+      actor,
+      action: "updated",
+      entity: "pricing_rule",
+      entityId: id,
+      before,
+      after,
+    });
+    return after;
   }
 
-  async deleteRule(id: string): Promise<{ id: string }> {
-    await this.getRule(id);
+  async deleteRule(id: string, actor?: AuditActor): Promise<{ id: string }> {
+    const before = await this.getRule(id);
     await this.prisma.pricingRule.delete({ where: { id } });
+    this.audit.record({
+      actor,
+      action: "deleted",
+      entity: "pricing_rule",
+      entityId: id,
+      before,
+    });
     return { id };
   }
 
