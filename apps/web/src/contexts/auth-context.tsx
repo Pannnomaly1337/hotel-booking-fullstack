@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { PublicUser } from "@repo/types";
 import { api } from "@/lib/api";
 
@@ -26,6 +27,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   const refresh = async () => {
     try {
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (credentials: { email: string; password: string }) => {
     try {
       const { data } = await api.post("/users/auth/cookie/login", credentials);
+      queryClient.clear();
       setUser(data.user);
       return data.user as PublicUser;
     } catch {
@@ -60,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.post("/users/auth/cookie/logout", {});
     } finally {
       setUser(null);
+      queryClient.clear();
     }
   };
 
