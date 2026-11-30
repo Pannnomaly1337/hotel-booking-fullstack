@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
-import { isStaff } from "@/lib/roles";
+import { isStaff, isManager } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 
 export function SiteNav() {
@@ -34,6 +34,11 @@ export function SiteNav() {
             {isStaff(user.role) && (
               <Link href="/staff" className="hover:text-fg">
                 Staff
+              </Link>
+            )}
+            {isManager(user.role) && (
+              <Link href="/manage/pricing" className="hover:text-fg">
+                Manage
               </Link>
             )}
             {!isStaff(user.role) && (
