@@ -12,6 +12,8 @@ import {
   AuthUser,
 } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
+import { CurrentActor } from "../../common/decorators/current-actor.decorator";
+import type { AuditActor } from "../audit/audit.types";
 import { BookingsService } from "./bookings.service";
 import { CreateBookingDto } from "./dto/create-booking.dto";
 import { CheckInDto } from "./dto/check-in.dto";
@@ -25,15 +27,20 @@ export class BookingsController {
   async create(
     @Body() dto: CreateBookingDto,
     @CurrentUser() user: AuthUser,
+    @CurrentActor() actor: AuditActor,
   ) {
-    const data = await this.bookings.create(dto, user);
+    const data = await this.bookings.create(dto, user, actor);
     return { success: true, data };
   }
 
   @Roles("frontdesk", "manager", "admin")
   @Post("walk-in")
-  async walkIn(@Body() dto: CreateBookingDto, @CurrentUser() staff: AuthUser) {
-    const data = await this.bookings.createWalkIn(dto, staff);
+  async walkIn(
+    @Body() dto: CreateBookingDto,
+    @CurrentUser() staff: AuthUser,
+    @CurrentActor() actor: AuditActor,
+  ) {
+    const data = await this.bookings.createWalkIn(dto, staff, actor);
     return { success: true, data };
   }
 
@@ -58,8 +65,12 @@ export class BookingsController {
 
   @HttpCode(200)
   @Post(":id/cancel")
-  async cancel(@Param("id") id: string, @CurrentUser() user: AuthUser) {
-    const data = await this.bookings.cancel(id, user);
+  async cancel(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentActor() actor: AuditActor,
+  ) {
+    const data = await this.bookings.cancel(id, user, actor);
     return { success: true, data };
   }
 
@@ -69,17 +80,17 @@ export class BookingsController {
   async checkIn(
     @Param("id") id: string,
     @Body() dto: CheckInDto,
-    @CurrentUser() user: AuthUser,
+    @CurrentActor() actor: AuditActor,
   ) {
-    const data = await this.bookings.checkIn(id, dto, user);
+    const data = await this.bookings.checkIn(id, dto, actor);
     return { success: true, data };
   }
 
   @Roles("frontdesk", "manager", "admin")
   @HttpCode(200)
   @Post(":id/check-out")
-  async checkOut(@Param("id") id: string, @CurrentUser() user: AuthUser) {
-    const data = await this.bookings.checkOut(id, user);
+  async checkOut(@Param("id") id: string, @CurrentActor() actor: AuditActor) {
+    const data = await this.bookings.checkOut(id, actor);
     return { success: true, data };
   }
 }

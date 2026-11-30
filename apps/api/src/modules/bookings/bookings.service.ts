@@ -10,6 +10,8 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { RoomsService } from "../rooms/rooms.service";
 import { PaymentsService } from "../payments/payments.service";
 import { PricingService } from "../pricing/pricing.service";
+import { AuditService } from "../audit/audit.service";
+import type { AuditActor } from "../audit/audit.types";
 import { LockService } from "../../redis/lock.service";
 import { assertCanAccess } from "../../common/auth/ownership.util";
 import { AuthUser } from "../../common/decorators/current-user.decorator";
@@ -43,6 +45,7 @@ export class BookingsService {
     private readonly lock: LockService,
     private readonly payments: PaymentsService,
     private readonly pricing: PricingService,
+    private readonly audit: AuditService,
   ) {}
 
   private async validateAndPrice(dto: CreateBookingDto): Promise<PricedBooking> {
@@ -134,11 +137,11 @@ export class BookingsService {
     });
   }
 
-  async create(dto: CreateBookingDto, booker: AuthUser) {
+  async create(dto: CreateBookingDto, booker: AuthUser, actor: AuditActor) {
     const p = await this.validateAndPrice(dto);
     const expiresAt = new Date(Date.now() + PENDING_HOLD_MINUTES * 60 * 1000);
 
-    return this.reserveInLock(p.roomType.id, p.checkIn, p.checkOut, {
+    const booking = await this.reserveInLock(p.roomType.id, p.checkIn, p.checkOut, {
       confirmationNumber: this.generateConfirmationNumber(),
       channel: "online",
       roomTypeId: p.roomType.id,
@@ -156,9 +159,17 @@ export class BookingsService {
       status: "pending",
       expiresAt,
     });
+    this.audit.record({
+      actor,
+      action: "created",
+      entity: "booking",
+      entityId: booking.id,
+      after: booking,
+    });
+    return booking;
   }
 
-  async createWalkIn(dto: CreateBookingDto, staff: AuthUser) {
+  async createWalkIn(dto: CreateBookingDto, staff: AuthUser, actor: AuditActor) {
     const p = await this.validateAndPrice(dto);
 
     const booking = await this.reserveInLock(
@@ -195,6 +206,13 @@ export class BookingsService {
       },
     });
 
+    this.audit.record({
+      actor,
+      action: "created",
+      entity: "booking",
+      entityId: booking.id,
+      after: booking,
+    });
     return booking;
   }
 
@@ -231,7 +249,7 @@ export class BookingsService {
     return booking;
   }
 
-  async cancel(id: string, user: AuthUser) {
+  async cancel(id: string, user: AuthUser, actor: AuditActor) {
     const booking = await this.prisma.booking.findUnique({ where: { id } });
     if (!booking) throw new NotFoundException("Booking not found");
     assertCanAccess(booking.bookerId, user, [...STAFF_ROLES]);
@@ -247,18 +265,24 @@ export class BookingsService {
     }
 
     const refund = await this.payments.handleCancellationPayment(booking.id);
-
     const cancelled = await this.prisma.booking.update({
       where: { id },
       data: { status: "cancelled" },
     });
+    this.audit.record({
+      actor,
+      action: "cancelled",
+      entity: "booking",
+      entityId: id,
+      before: booking,
+      after: cancelled,
+    });
     return { ...cancelled, refund };
   }
 
-  async checkIn(id: string, dto: CheckInDto, _user: AuthUser) {
+  async checkIn(id: string, dto: CheckInDto, actor: AuditActor) {
     const booking = await this.prisma.booking.findUnique({ where: { id } });
     if (!booking) throw new NotFoundException("Booking not found");
-
     if (booking.status !== "confirmed") {
       throw new ConflictException(
         `Cannot check in a ${booking.status} booking (ต้องเป็น confirmed)`,
@@ -301,11 +325,19 @@ export class BookingsService {
           data: { status: "checked_in", roomId: room.id },
         }),
       ]);
+      this.audit.record({
+        actor,
+        action: "checked_in",
+        entity: "booking",
+        entityId: id,
+        before: booking,
+        after: updatedBooking,
+      });
       return updatedBooking;
     });
   }
 
-  async checkOut(id: string, _user: AuthUser) {
+  async checkOut(id: string, actor: AuditActor) {
     const booking = await this.prisma.booking.findUnique({ where: { id } });
     if (!booking) throw new NotFoundException("Booking not found");
 
@@ -330,6 +362,14 @@ export class BookingsService {
       );
     }
     const [updatedBooking] = await this.prisma.$transaction(ops);
+    this.audit.record({
+      actor,
+      action: "checked_out",
+      entity: "booking",
+      entityId: id,
+      before: booking,
+      after: updatedBooking,
+    });
     return updatedBooking;
   }
 

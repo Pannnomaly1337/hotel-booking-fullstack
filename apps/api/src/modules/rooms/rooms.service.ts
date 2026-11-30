@@ -6,6 +6,8 @@ import {
 } from "@nestjs/common";
 import { RoomStatus } from "@repo/types";
 import { PrismaService } from "../../prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
+import type { AuditActor } from "../audit/audit.types";
 import { SearchAvailabilityDto } from "./dto/search-availability.dto";
 import { ListRoomsDto } from "./dto/list-rooms.dto";
 
@@ -19,7 +21,10 @@ const ALLOWED_ROOM_TRANSITIONS: Record<RoomStatus, RoomStatus[]> = {
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async listRoomTypes() {
     return this.prisma.roomType.findMany({
@@ -103,10 +108,9 @@ export class RoomsService {
     });
   }
 
-  async updateRoomStatus(id: string, status: RoomStatus) {
+  async updateRoomStatus(id: string, status: RoomStatus, actor?: AuditActor) {
     const room = await this.prisma.room.findUnique({ where: { id } });
     if (!room) throw new NotFoundException("Room not found");
-
     if (room.status === status) return room;
 
     const allowed = ALLOWED_ROOM_TRANSITIONS[room.status as RoomStatus] ?? [];
@@ -120,6 +124,15 @@ export class RoomsService {
       );
     }
 
-    return this.prisma.room.update({ where: { id }, data: { status } });
+    const updated = await this.prisma.room.update({ where: { id }, data: { status } });
+    this.audit.record({
+      actor,
+      action: "status_changed",
+      entity: "room",
+      entityId: id,
+      before: room,
+      after: updated,
+    });
+    return updated;
   }
 }
