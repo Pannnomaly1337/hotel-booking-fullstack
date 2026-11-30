@@ -49,8 +49,8 @@ enum PaymentMethod {
 }
 
 enum PaymentStatus {
-  pending 
-  partially_paid 
+  pending
+  partially_paid
   paid
   refunded
   failed
@@ -75,7 +75,6 @@ model User {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-
   bookingsMade  Booking[]      @relation("BookingBooker")
   refreshTokens RefreshToken[]
 
@@ -99,20 +98,19 @@ model RefreshToken {
 
 model RoomType {
   id          String   @id @default(cuid())
-  name        String 
+  name        String
   slug        String   @unique
   description String
   basePrice   Decimal  @db.Decimal(10, 2)
   baseCost    Decimal? @db.Decimal(10, 2)
   maxAdults   Int
   maxChildren Int      @default(0)
-  bedType     String  
+  bedType     String
   sizeSqm     Int
   images      String[] @default([])
   amenities   String[] @default([])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   rooms        Room[]
   bookings     Booking[]
   pricingRules PricingRule[]
@@ -129,7 +127,6 @@ model Room {
   roomType   RoomType   @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
-
   bookings Booking[]
 
   @@index([roomTypeId])
@@ -145,16 +142,13 @@ model Booking {
   roomType   RoomType @relation(fields: [roomTypeId], references: [id])
   roomId     String?
   room       Room?    @relation(fields: [roomId], references: [id])
-
   bookerId String
   booker   User   @relation("BookingBooker", fields: [bookerId], references: [id])
-
   checkIn  DateTime @db.Date
   checkOut DateTime @db.Date
   nights   Int
   adults   Int
   children Int      @default(0)
-
   guestFirstName   String
   guestLastName    String
   guestEmail       String
@@ -162,18 +156,14 @@ model Booking {
   guestCountry     String   @default("TH")
   specialRequest   String?
   estimatedArrival String?
-
   currency       String  @default("THB")
   roomSubtotal   Decimal @db.Decimal(10, 2)
   taxAmount      Decimal @db.Decimal(10, 2)
   serviceCharge  Decimal @db.Decimal(10, 2)
   discountAmount Decimal @default(0) @db.Decimal(10, 2)
   totalAmount    Decimal @db.Decimal(10, 2)
-
   refundableUntil DateTime?
-
   expiresAt DateTime?
-
   status    BookingStatus @default(pending)
   payment   Payment?
   createdAt DateTime      @default(now())
@@ -207,20 +197,17 @@ model PricingRule {
   id   String          @id @default(cuid())
   name String
   type PricingRuleType
-
   adjustmentPct Decimal @db.Decimal(5, 2)
   priority      Int     @default(0)
   active        Boolean @default(true)
-
   roomTypeId String?
   roomType   RoomType? @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
-
-  startDate    DateTime? @db.Date 
-  endDate      DateTime? @db.Date 
+  startDate    DateTime? @db.Date
+  endDate      DateTime? @db.Date
   daysOfWeek   Int[]     @default([])
-  minNights    Int?   
-  minLeadDays  Int? 
-  maxLeadDays  Int?  
+  minNights    Int?
+  minLeadDays  Int?
+  maxLeadDays  Int?
   minOccupancy Decimal?  @db.Decimal(5, 2)
 
   createdAt DateTime @default(now())
@@ -229,4 +216,23 @@ model PricingRule {
   @@index([type, active])
   @@index([roomTypeId])
   @@map("pricing_rules")
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  actorRole  String?
+  action   String
+  entity   String
+  entityId String?
+  before Json?
+  after  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
