@@ -31,6 +31,12 @@ export interface PricingRule {
 export type RuleInput = Record<string, unknown>;
 
 const KEY = ["pricing-rules"];
+const QUOTE_KEY = ["pricing-quote"];
+
+function invalidateRulesAndQuotes(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: KEY });
+  qc.invalidateQueries({ queryKey: QUOTE_KEY });
+}
 
 export function usePricingRules() {
   return useQuery({
@@ -49,7 +55,7 @@ export function useCreateRule() {
       const { data } = await api.post<ApiResponse<PricingRule>>("/pricing/rules", input);
       return data.data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => invalidateRulesAndQuotes(qc),
   });
 }
 
@@ -60,7 +66,7 @@ export function useUpdateRule() {
       const { data } = await api.patch<ApiResponse<PricingRule>>(`/pricing/rules/${id}`, input);
       return data.data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => invalidateRulesAndQuotes(qc),
   });
 }
 
@@ -71,6 +77,6 @@ export function useDeleteRule() {
       await api.delete(`/pricing/rules/${id}`);
       return id;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => invalidateRulesAndQuotes(qc),
   });
 }

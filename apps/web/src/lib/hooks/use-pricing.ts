@@ -29,6 +29,7 @@ export function usePricingQuote(roomTypeId: string, checkIn: string, checkOut: s
     queryKey: ["pricing-quote", roomTypeId, checkIn, checkOut],
     enabled,
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data } = await api.get<ApiResponse<PricingQuote>>("/pricing/quote", {
         params: { roomTypeId, checkIn, checkOut },

@@ -51,6 +51,11 @@ function BookingPanel({
   const router = useRouter();
   const createBooking = useCreateBooking();
   const [err, setErr] = useState<string | null>(null);
+  const [drift, setDrift] = useState<{
+    bookingId: string;
+    was: string;
+    now: string;
+  } | null>(null);
 
   const {
     register,
@@ -78,11 +83,24 @@ function BookingPanel({
 
   const onSubmit = async (v: FormValues) => {
     setErr(null);
+    setDrift(null);
     try {
+      const previewSubtotal = quote.data?.roomSubtotal;
       const booking = await createBooking.mutateAsync({
         roomTypeId: room.id,
         ...v,
       });
+      if (
+        previewSubtotal != null &&
+        Number(previewSubtotal) !== Number(booking.roomSubtotal)
+      ) {
+        setDrift({
+          bookingId: booking.id,
+          was: previewSubtotal,
+          now: booking.roomSubtotal,
+        });
+        return;
+      }
       router.push(`/bookings/${booking.id}`);
     } catch (e) {
       const msg =
@@ -162,13 +180,35 @@ function BookingPanel({
         </p>
       )}
 
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={createBooking.isPending}
-      >
-        {createBooking.isPending ? "Reserving…" : "Reserve"}
-      </Button>
+      {drift ? (
+        <div className="space-y-3 rounded-lg border border-brand/40 bg-brand/10 p-3">
+          <p className="text-sm text-fg">
+            The price changed while you were booking — room subtotal went from{" "}
+            <span className="text-faint line-through">{formatTHB(drift.was)}</span>{" "}
+            to{" "}
+            <span className="font-semibold text-brand-light">
+              {formatTHB(drift.now)}
+            </span>
+            . Your room is held at the current price — review the full total
+            before you pay.
+          </p>
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => router.push(`/bookings/${drift.bookingId}`)}
+          >
+            Review & pay
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={createBooking.isPending}
+        >
+          {createBooking.isPending ? "Reserving…" : "Reserve"}
+        </Button>
+      )}
     </form>
   );
 }
