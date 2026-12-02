@@ -13,6 +13,7 @@ import { BookingsModule } from "./modules/bookings/bookings.module";
 import { PaymentsModule } from "./modules/payments/payments.module";
 import { PricingModule } from "./modules/pricing/pricing.module";
 import { AuditModule } from "./modules/audit/audit.module";
+import { ReviewsModule } from "./modules/reviews/reviews.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
@@ -35,6 +36,7 @@ import { HealthController } from "./health.controller";
     PaymentsModule,
     PricingModule,
     AuditModule,
+    ReviewsModule,
   ],
   controllers: [HealthController],
   providers: [
