@@ -34,6 +34,15 @@ export class ReviewsController {
     return { success: true, data };
   }
 
+  @Get("booking/:bookingId")
+  async forBooking(
+    @Param("bookingId") bookingId: string,
+    @CurrentActor() actor: AuditActor,
+  ) {
+    const data = await this.reviews.getForBooking(bookingId, actor);
+    return { success: true, data };
+  }
+
   @Post()
   async create(@Body() dto: CreateReviewDto, @CurrentActor() actor: AuditActor) {
     const data = await this.reviews.create(

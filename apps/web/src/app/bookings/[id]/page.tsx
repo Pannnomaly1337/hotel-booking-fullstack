@@ -17,6 +17,15 @@ import {
   useCreatePaymentIntent,
   type BookingWithRoomType,
 } from "@/lib/hooks/use-bookings";
+import { StarRating } from "@/components/star-rating";
+import {
+  useBookingReview,
+  useCreateReview,
+  useUpdateReview,
+  useDeleteReview,
+  canEditReview,
+  REVIEW_EDIT_WINDOW_DAYS,
+} from "@/lib/hooks/use-reviews";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -120,6 +129,160 @@ function CancelBlock({ id }: { id: string }) {
   );
 }
 
+function ReviewSection({ bookingId }: { bookingId: string }) {
+  const { data: review } = useBookingReview(bookingId);
+  const create = useCreateReview();
+  const update = useUpdateReview();
+  const del = useDeleteReview();
+  const existing = review && !review.deletedAt ? review : null;
+
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [justDeleted, setJustDeleted] = useState(false);
+  const wasDeleted = justDeleted || !!review?.deletedAt;
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  const startEdit = () => {
+    if (!existing) return;
+    setRating(existing.rating);
+    setComment(existing.comment ?? "");
+    setErr(null);
+    setEditing(true);
+  };
+
+  const submit = async () => {
+    setErr(null);
+    try {
+      if (existing) {
+        await update.mutateAsync({
+          id: existing.id,
+          input: { rating, comment: comment || undefined },
+        });
+        setEditing(false);
+      } else {
+        await create.mutateAsync({
+          bookingId,
+          rating,
+          comment: comment || undefined,
+        });
+        setRating(5);
+        setComment("");
+      }
+    } catch (e) {
+      setErr(errMsg(e, "Could not save your review"));
+    }
+  };
+
+  const remove = async () => {
+    if (!existing) return;
+    setErr(null);
+    try {
+      await del.mutateAsync(existing.id);
+      setConfirmDelete(false);
+      setJustDeleted(true);
+    } catch (e) {
+      setErr(errMsg(e, "Could not delete your review"));
+      setConfirmDelete(false);
+    }
+  };
+
+  const busy = create.isPending || update.isPending;
+
+  return (
+    <div className="mt-6 rounded-2xl border border-border bg-surface p-6">
+      <h3 className="font-display text-lg font-semibold">Your review</h3>
+      {err && <p className="mt-2 text-sm text-danger">{err}</p>}
+
+      {wasDeleted ? (
+        <p className="mt-3 text-sm text-muted">Your review has been deleted.</p>
+      ) : !existing || editing ? (
+        <div className="mt-3 space-y-3">
+          <div className="flex items-center gap-3">
+            <StarRating value={rating} onChange={setRating} size="xl" />
+            <span className="text-sm text-dim">{rating}/5</span>
+          </div>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Tell us about your stay (optional)"
+            rows={3}
+            maxLength={2000}
+            className="w-full rounded-lg border border-border-2 bg-ink px-4 py-3 text-sm text-fg"
+          />
+          <div className="flex items-center gap-3">
+            <Button onClick={submit} disabled={busy}>
+              {busy ? "Saving…" : existing ? "Save changes" : "Submit review"}
+            </Button>
+            {existing && editing && (
+              <Button variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3">
+          <div className="flex items-center gap-3">
+            <StarRating value={existing.rating} readOnly size="lg" />
+            <span className="text-sm text-dim">{existing.rating}/5</span>
+          </div>
+          {existing.comment && <p className="text-sm text-fg">{existing.comment}</p>}
+          <p className="text-xs text-dim">
+            Reviewed {new Date(existing.createdAt).toLocaleDateString()}
+          </p>
+          {!confirmDelete ? (
+            <div className="flex items-center gap-3">
+              {canEditReview(existing.createdAt) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="border-brand/60 text-brand"
+                  onClick={startEdit}
+                >
+                  Edit
+                </Button>
+              )}
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted">Delete this review?</span>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={remove}
+                disabled={del.isPending}
+              >
+                {del.isPending ? "Deleting…" : "Yes, delete"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmDelete(false)}
+              >
+                Keep
+              </Button>
+            </div>
+          )}
+          {!canEditReview(existing.createdAt) && (
+            <p className="text-xs text-faint">
+              The {REVIEW_EDIT_WINDOW_DAYS}-day edit window has passed.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user, authLoading } = useAuth();
@@ -214,6 +377,8 @@ export default function BookingDetailPage() {
                 ✓ Payment received — your stay is confirmed. See you soon!
               </div>
             )}
+
+            {b.status === "checked_out" && <ReviewSection bookingId={b.id} />}
 
             {(effectiveStatus(b.status, b.expiresAt) === "pending" ||
               b.status === "confirmed") && <CancelBlock id={b.id} />}

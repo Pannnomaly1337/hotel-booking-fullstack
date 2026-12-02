@@ -152,6 +152,23 @@ export class ReviewsService {
     });
   }
 
+  async getForBooking(bookingId: string, actor: AuditActor) {
+    const review = await this.prisma.review.findUnique({
+      where: { bookingId },
+      select: {
+        id: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        deletedAt: true,
+        bookerId: true,
+      },
+    });
+    if (!review || review.bookerId !== actor.id) return null;
+    const { bookerId: _bookerId, ...rest } = review;
+    return rest;
+  }
+
   private editWindowClosed(createdAt: Date): boolean {
     const deadline = new Date(createdAt);
     deadline.setDate(deadline.getDate() + EDIT_WINDOW_DAYS);
