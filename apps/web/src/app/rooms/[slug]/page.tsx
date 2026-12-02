@@ -19,6 +19,8 @@ import { useRoomType, type RoomTypeWithAvailability } from "@/lib/hooks/use-room
 import { useCreateBooking } from "@/lib/hooks/use-bookings";
 import { usePricingQuote } from "@/lib/hooks/use-pricing";
 import { PricePreview } from "@/components/price-preview";
+import { useRoomReviews } from "@/lib/hooks/use-reviews";
+import { StarRating } from "@/components/star-rating";
 import type { PublicUser } from "@repo/types";
 
 const schema = z
@@ -213,6 +215,57 @@ function BookingPanel({
   );
 }
 
+function RoomReviews({ roomTypeId }: { roomTypeId: string }) {
+  const { data, isLoading } = useRoomReviews(roomTypeId);
+
+  if (isLoading) return null;
+
+  return (
+    <div className="mt-8">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="font-display text-lg font-semibold">Guest reviews</h2>
+        {data && data.count > 0 && (
+          <>
+            <StarRating value={Math.round(data.average ?? 0)} readOnly size="sm" />
+            <span className="text-sm text-dim">
+              {(data.average ?? 0).toFixed(1)} · {data.count} review
+              {data.count > 1 ? "s" : ""}
+            </span>
+          </>
+        )}
+      </div>
+
+      {!data || data.count === 0 ? (
+        <p className="text-sm text-dim">No reviews yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {data.items.map((r) => (
+            <li
+              key={r.id}
+              className="rounded-xl border border-border bg-surface p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <StarRating value={r.rating} readOnly size="sm" />
+                  <span className="text-sm font-semibold text-fg">
+                    {r.booker.firstName}
+                  </span>
+                </div>
+                <span className="text-xs text-faint">
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+              {r.comment && (
+                <p className="mt-2 text-sm text-muted">{r.comment}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function RoomDetailContent() {
   const { slug } = useParams<{ slug: string }>();
   const sp = useSearchParams();
@@ -265,6 +318,7 @@ function RoomDetailContent() {
             </ul>
           </div>
         )}
+        <RoomReviews roomTypeId={room.id} />
       </div>
 
       <div className="h-fit rounded-2xl border border-border bg-surface p-6 lg:sticky lg:top-6">
