@@ -1,13 +1,3 @@
-/**
- * Shared contract between the web (Next.js) and api (NestJS) apps.
- * These enums MUST stay in sync with prisma/schema.prisma (HotelHub).
- *
- * หมายเหตุ: field ที่เป็น Decimal ใน Prisma (เงิน) จะถูก serialize เป็น "string"
- * เวลาส่งผ่าน JSON → ใน contract นี้จึงเป็น string (เลี่ยง float ฝั่ง client, ตาม ADR-003)
- */
-
-// ───────────── Enums (ตรงกับ schema.prisma) ─────────────
-
 export const Role = {
   CUSTOMER: "customer",
   FRONTDESK: "frontdesk",
@@ -33,6 +23,7 @@ export const BookingStatus = {
   CHECKED_OUT: "checked_out",
   CANCELLED: "cancelled",
   NO_SHOW: "no_show",
+  EXPIRED: "expired",
 } as const;
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
 
@@ -60,9 +51,6 @@ export const PaymentStatus = {
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
-// ───────────── API envelope ─────────────
-
-/** Standard API envelope returned by every endpoint. */
 export interface ApiResponse<T> {
   success: boolean;
   message?: string;
@@ -77,9 +65,6 @@ export interface Pagination {
   limit: number;
 }
 
-// ───────────── Entities (รูปแบบที่ api ส่งให้ client) ─────────────
-
-/** User ที่ปลอดภัยพอจะส่งให้ client — ไม่มี passwordHash */
 export interface PublicUser {
   id: string;
   firstName: string;
@@ -97,7 +82,7 @@ export interface RoomType {
   slug: string;
   name: string;
   description: string;
-  basePrice: string; // Decimal → string
+  basePrice: string;
   maxAdults: number;
   maxChildren: number;
   bedType: string;
@@ -138,7 +123,7 @@ export interface Booking {
   specialRequest: string | null;
   estimatedArrival: string | null;
   currency: string;
-  roomSubtotal: string; // Decimal → string
+  roomSubtotal: string;
   taxAmount: string;
   serviceCharge: string;
   discountAmount: string;
@@ -155,7 +140,7 @@ export interface Payment {
   bookingId: string;
   method: PaymentMethod;
   status: PaymentStatus;
-  amount: string; // Decimal → string
+  amount: string;
   amountPaid: string;
   currency: string;
   provider: string | null;

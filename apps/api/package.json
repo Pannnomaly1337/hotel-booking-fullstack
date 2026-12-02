@@ -27,6 +27,7 @@
     "@nestjs/mapped-types": "^2.0.6",
     "@nestjs/passport": "^10.0.3",
     "@nestjs/platform-express": "^10.4.15",
+    "@nestjs/schedule": "^12.0.4",
     "@nestjs/throttler": "^6.3.0",
     "@prisma/client": "^6.2.1",
     "@repo/types": "workspace:*",

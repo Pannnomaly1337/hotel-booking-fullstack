@@ -53,7 +53,7 @@ export default function MyBookingsPage() {
                       <span className="font-display text-lg font-semibold">
                         {b.roomType?.name ?? "Room"}
                       </span>
-                      <BookingStatusBadge status={b.status} />
+                      <BookingStatusBadge status={b.status} expiresAt={b.expiresAt} />
                     </div>
                     <p className="mt-1 text-sm text-dim">
                       {b.checkIn.slice(0, 10)} → {b.checkOut.slice(0, 10)} ·{" "}

@@ -7,7 +7,7 @@ import { AxiosError } from "axios";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
-import { BookingStatusBadge } from "@/components/booking-status";
+import { BookingStatusBadge, effectiveStatus } from "@/components/booking-status";
 import { PaymentForm } from "@/components/payment-form";
 import { formatTHB } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
@@ -169,7 +169,7 @@ export default function BookingDetailPage() {
                   {b.confirmationNumber}
                 </h1>
               </div>
-              <BookingStatusBadge status={b.status} />
+              <BookingStatusBadge status={b.status} expiresAt={b.expiresAt} />
             </div>
 
             <div className="rounded-2xl border border-border bg-surface p-6">
@@ -200,7 +200,7 @@ export default function BookingDetailPage() {
               </div>
             </div>
 
-            {b.status === "pending" &&
+            {effectiveStatus(b.status, b.expiresAt) === "pending" &&
               (justPaid ? (
                 <div className="mt-6 rounded-2xl border border-brand/40 bg-brand/5 p-6 text-sm text-muted">
                   Confirming your payment… (waiting for Stripe)
@@ -215,9 +215,8 @@ export default function BookingDetailPage() {
               </div>
             )}
 
-            {(b.status === "pending" || b.status === "confirmed") && (
-              <CancelBlock id={b.id} />
-            )}
+            {(effectiveStatus(b.status, b.expiresAt) === "pending" ||
+              b.status === "confirmed") && <CancelBlock id={b.id} />}
 
             <Link href="/bookings" className="mt-6 inline-block text-sm text-brand">
               ← All my bookings
