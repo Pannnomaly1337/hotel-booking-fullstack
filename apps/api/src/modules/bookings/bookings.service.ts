@@ -12,6 +12,11 @@ import { PaymentsService } from "../payments/payments.service";
 import { PricingService } from "../pricing/pricing.service";
 import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
+import { MailService } from "../mail/mail.service";
+import {
+  bookingCancelledEmail,
+  bookingConfirmedEmail,
+} from "../mail/mail.templates";
 import { LockService } from "../../redis/lock.service";
 import { assertCanAccess } from "../../common/auth/ownership.util";
 import { AuthUser } from "../../common/decorators/current-user.decorator";
@@ -46,6 +51,7 @@ export class BookingsService {
     private readonly payments: PaymentsService,
     private readonly pricing: PricingService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   private async validateAndPrice(dto: CreateBookingDto): Promise<PricedBooking> {
@@ -171,7 +177,6 @@ export class BookingsService {
 
   async createWalkIn(dto: CreateBookingDto, staff: AuthUser, actor: AuditActor) {
     const p = await this.validateAndPrice(dto);
-
     const booking = await this.reserveInLock(
       p.roomType.id,
       p.checkIn,
@@ -277,7 +282,66 @@ export class BookingsService {
       before: booking,
       after: cancelled,
     });
+
+    const roomType = await this.prisma.roomType.findUnique({
+      where: { id: booking.roomTypeId },
+      select: { name: true },
+    });
+    this.mail.send(
+      bookingCancelledEmail({
+        guestFirstName: booking.guestFirstName,
+        guestEmail: booking.guestEmail,
+        confirmationNumber: booking.confirmationNumber,
+        roomName: roomType?.name ?? "Room",
+        checkIn: booking.checkIn,
+        checkOut: booking.checkOut,
+        nights: booking.nights,
+        totalAmount: booking.totalAmount.toString(),
+        currency: booking.currency,
+      }),
+    );
     return { ...cancelled, refund };
+  }
+
+  async resendConfirmation(id: string, user: AuthUser, actor: AuditActor) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id },
+      include: { roomType: { select: { name: true } } },
+    });
+    if (!booking) throw new NotFoundException("Booking not found");
+    assertCanAccess(booking.bookerId, user, [...STAFF_ROLES]);
+
+    const resendable: BookingStatus[] = [
+      "confirmed",
+      "checked_in",
+      "checked_out",
+    ];
+    if (!resendable.includes(booking.status)) {
+      throw new ConflictException(
+        `No confirmation to resend for a ${booking.status} booking`,
+      );
+    }
+
+    this.mail.send(
+      bookingConfirmedEmail({
+        guestFirstName: booking.guestFirstName,
+        guestEmail: booking.guestEmail,
+        confirmationNumber: booking.confirmationNumber,
+        roomName: booking.roomType.name,
+        checkIn: booking.checkIn,
+        checkOut: booking.checkOut,
+        nights: booking.nights,
+        totalAmount: booking.totalAmount.toString(),
+        currency: booking.currency,
+      }),
+    );
+    this.audit.record({
+      actor,
+      action: "confirmation_resent",
+      entity: "booking",
+      entityId: id,
+    });
+    return { sent: true, to: booking.guestEmail };
   }
 
   async checkIn(id: string, dto: CheckInDto, actor: AuditActor) {

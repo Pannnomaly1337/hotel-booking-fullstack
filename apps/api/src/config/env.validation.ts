@@ -20,6 +20,8 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().default(""),
   CORS_ORIGINS: z.string().default("http://localhost:3001"),
   COOKIE_DOMAIN: z.string().optional().default(""),
+  RESEND_API_KEY: z.string().default(""),
+  MAIL_FROM: z.string().default("Aurelia <onboarding@resend.dev>"),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -15,6 +15,7 @@ import {
   useBooking,
   useCancelBooking,
   useCreatePaymentIntent,
+  useResendConfirmation,
   type BookingWithRoomType,
 } from "@/lib/hooks/use-bookings";
 import { StarRating } from "@/components/star-rating";
@@ -125,6 +126,40 @@ function CancelBlock({ id }: { id: string }) {
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+function ResendConfirmation({ bookingId }: { bookingId: string }) {
+  const resend = useResendConfirmation();
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const onClick = async () => {
+    setErr(null);
+    try {
+      await resend.mutateAsync(bookingId);
+      setSent(true);
+    } catch (e) {
+      setErr(errMsg(e, "Could not resend the confirmation email"));
+    }
+  };
+
+  return (
+    <div className="mt-4">
+      {sent ? (
+        <p className="text-sm text-success">Confirmation email sent.</p>
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onClick}
+          disabled={resend.isPending}
+        >
+          {resend.isPending ? "Sending…" : "Resend confirmation email"}
+        </Button>
+      )}
+      {err && <p className="mt-2 text-sm text-danger">{err}</p>}
     </div>
   );
 }
@@ -376,6 +411,12 @@ export default function BookingDetailPage() {
               <div className="mt-6 rounded-2xl border border-success/40 bg-success/5 p-6 text-sm text-fg">
                 ✓ Payment received — your stay is confirmed. See you soon!
               </div>
+            )}
+
+            {(b.status === "confirmed" ||
+              b.status === "checked_in" ||
+              b.status === "checked_out") && (
+              <ResendConfirmation bookingId={b.id} />
             )}
 
             {b.status === "checked_out" && <ReviewSection bookingId={b.id} />}

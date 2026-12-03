@@ -74,6 +74,17 @@ export class BookingsController {
     return { success: true, data };
   }
 
+  @HttpCode(200)
+  @Post(":id/resend-confirmation")
+  async resendConfirmation(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentActor() actor: AuditActor,
+  ) {
+    const data = await this.bookings.resendConfirmation(id, user, actor);
+    return { success: true, data };
+  }
+
   @Roles("frontdesk", "manager", "admin")
   @HttpCode(200)
   @Post(":id/check-in")

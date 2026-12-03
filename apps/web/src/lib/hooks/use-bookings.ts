@@ -59,6 +59,18 @@ export function useMyBookings() {
   });
 }
 
+export function useResendConfirmation() {
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await api.post<ApiResponse<{ sent: boolean; to: string }>>(
+        `/bookings/${id}/resend-confirmation`,
+        {},
+      );
+      return data.data;
+    },
+  });
+}
+
 export function useCancelBooking() {
   const qc = useQueryClient();
   return useMutation({
