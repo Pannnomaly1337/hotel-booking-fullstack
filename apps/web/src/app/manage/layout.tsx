@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
-import { isManager, homeForRole } from "@/lib/roles";
+import { isManager, isAdmin, homeForRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { SiteNav } from "@/components/site-nav";
 
@@ -12,6 +12,8 @@ const TABS = [
   { href: "/manage/pricing", label: "Pricing rules" },
   { href: "/manage/audit", label: "Audit log" },
 ];
+
+const ADMIN_TABS = [{ href: "/manage/settings", label: "Settings" }];
 
 export default function ManageLayout({ children }: { children: React.ReactNode }) {
   const { user, authLoading } = useAuth();
@@ -28,6 +30,8 @@ export default function ManageLayout({ children }: { children: React.ReactNode }
     return <div className="p-16 text-dim">Loading…</div>;
   }
 
+  const tabs = isAdmin(user?.role) ? [...TABS, ...ADMIN_TABS] : TABS;
+
   return (
     <>
       <SiteNav />
@@ -38,7 +42,7 @@ export default function ManageLayout({ children }: { children: React.ReactNode }
       </p>
 
       <nav className="mb-8 mt-7 flex gap-2 border-b border-border">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const active = pathname === t.href || pathname.startsWith(t.href + "/");
           return (
             <Link
