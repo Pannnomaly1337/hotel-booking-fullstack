@@ -8,12 +8,11 @@ import { isManager, isAdmin, homeForRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { SiteNav } from "@/components/site-nav";
 
-const TABS = [
-  { href: "/manage/pricing", label: "Pricing rules" },
-  { href: "/manage/audit", label: "Audit log" },
-];
+const LEAD_TABS = [{ href: "/manage/pricing", label: "Pricing rules" }];
 
 const ADMIN_TABS = [{ href: "/manage/settings", label: "Settings" }];
+
+const TRAILING_TABS = [{ href: "/manage/audit", label: "Audit log" }];
 
 export default function ManageLayout({ children }: { children: React.ReactNode }) {
   const { user, authLoading } = useAuth();
@@ -30,7 +29,11 @@ export default function ManageLayout({ children }: { children: React.ReactNode }
     return <div className="p-16 text-dim">Loading…</div>;
   }
 
-  const tabs = isAdmin(user?.role) ? [...TABS, ...ADMIN_TABS] : TABS;
+  const tabs = [
+    ...LEAD_TABS,
+    ...(isAdmin(user?.role) ? ADMIN_TABS : []),
+    ...TRAILING_TABS,
+  ];
 
   return (
     <>
