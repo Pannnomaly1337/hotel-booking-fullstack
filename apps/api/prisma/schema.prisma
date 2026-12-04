@@ -172,6 +172,14 @@ model Booking {
   @@map("bookings")
 }
 
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
 model Review {
   id         String   @id @default(cuid())
   bookingId  String   @unique

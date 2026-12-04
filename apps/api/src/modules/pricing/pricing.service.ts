@@ -5,8 +5,8 @@ import { CreatePricingRuleDto } from "./dto/create-pricing-rule.dto";
 import { UpdatePricingRuleDto } from "./dto/update-pricing-rule.dto";
 import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
+import { SettingsService } from "../settings/settings.service";
 
-const MAX_INCREASE = new Prisma.Decimal("1.00");
 const ONE = new Prisma.Decimal(1);
 const HUNDRED = new Prisma.Decimal(100);
 
@@ -47,6 +47,7 @@ export class PricingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   async quoteStay(params: {
@@ -63,7 +64,8 @@ export class PricingService {
 
     const basePrice = roomType.basePrice;
     const baseCost = roomType.baseCost;
-    const ceiling = basePrice.mul(ONE.add(MAX_INCREASE));
+    const maxPct = await this.settings.getNumber("pricing.max_increase_pct", 100);
+    const ceiling = basePrice.mul(ONE.add(new Prisma.Decimal(maxPct).div(HUNDRED)));
 
     const nights = this.eachNight(checkIn, checkOut);
     const nightCount = nights.length;

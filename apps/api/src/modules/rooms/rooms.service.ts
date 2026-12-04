@@ -8,6 +8,8 @@ import { RoomStatus } from "@repo/types";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
+import { CreateRoomTypeDto } from "./dto/create-room-type.dto";
+import { UpdateRoomTypeDto } from "./dto/update-room-type.dto";
 import { SearchAvailabilityDto } from "./dto/search-availability.dto";
 import { ListRoomsDto } from "./dto/list-rooms.dto";
 
@@ -106,6 +108,59 @@ export class RoomsService {
       orderBy: [{ floor: "asc" }, { roomNumber: "asc" }],
       include: { roomType: { select: { name: true, slug: true } } },
     });
+  }
+
+  async createRoomType(dto: CreateRoomTypeDto, actor: AuditActor) {
+    const created = await this.prisma.roomType.create({ data: { ...dto } });
+    this.audit.record({
+      actor,
+      action: "created",
+      entity: "room_type",
+      entityId: created.id,
+      after: created,
+    });
+    return created;
+  }
+
+  async updateRoomType(id: string, dto: UpdateRoomTypeDto, actor: AuditActor) {
+    const before = await this.prisma.roomType.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Room type not found");
+    const after = await this.prisma.roomType.update({
+      where: { id },
+      data: { ...dto },
+    });
+    this.audit.record({
+      actor,
+      action: "updated",
+      entity: "room_type",
+      entityId: id,
+      before,
+      after,
+    });
+    return after;
+  }
+
+  async deleteRoomType(id: string, actor: AuditActor) {
+    const type = await this.prisma.roomType.findUnique({
+      where: { id },
+      include: { _count: { select: { rooms: true, bookings: true } } },
+    });
+    if (!type) throw new NotFoundException("Room type not found");
+    if (type._count.rooms > 0 || type._count.bookings > 0) {
+      throw new ConflictException(
+        "Cannot delete a room type that still has rooms or bookings",
+      );
+    }
+    await this.prisma.roomType.delete({ where: { id } });
+    const { _count, ...snapshot } = type;
+    this.audit.record({
+      actor,
+      action: "deleted",
+      entity: "room_type",
+      entityId: id,
+      before: snapshot,
+    });
+    return { id, deleted: true };
   }
 
   async updateRoomStatus(id: string, status: RoomStatus, actor?: AuditActor) {

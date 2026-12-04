@@ -1,10 +1,11 @@
 import { Module } from "@nestjs/common";
 import { RoomsController } from "./rooms.controller";
 import { RoomsOpsController } from "./rooms-ops.controller";
+import { RoomTypesAdminController } from "./room-types-admin.controller";
 import { RoomsService } from "./rooms.service";
 
 @Module({
-  controllers: [RoomsController, RoomsOpsController],
+  controllers: [RoomsController, RoomsOpsController, RoomTypesAdminController],
   providers: [RoomsService],
   exports: [RoomsService],
 })
