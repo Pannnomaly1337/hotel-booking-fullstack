@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { PricingSettingsPanel } from "@/components/admin/pricing-settings-panel";
+import { RoomTypesPanel } from "@/components/admin/room-types-panel";
 
 type Tab = "pricing" | "room-types" | "staff";
 
@@ -49,9 +50,7 @@ export default function AdminSettingsPage() {
       </div>
 
       {tab === "pricing" && <PricingSettingsPanel />}
-      {tab === "room-types" && (
-        <PlaceholderPanel title="Room type management" milestone="M5.4.4c" />
-      )}
+      {tab === "room-types" && <RoomTypesPanel />}
       {tab === "staff" && (
         <PlaceholderPanel title="Staff account management" milestone="M5.4.4d" />
       )}
