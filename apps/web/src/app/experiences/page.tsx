@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import {
   Wine,
   Waves,
@@ -13,7 +12,7 @@ import {
 } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { Button } from "@/components/ui/button";
+import { CtaBanner } from "@/components/cta-banner";
 
 export const metadata: Metadata = {
   title: "Experiences · Aurelia",
@@ -157,26 +156,10 @@ export default function ExperiencesPage() {
           </div>
         </section>
 
-        <section className="px-6 pb-24 pt-12 md:px-18">
-          <div className="rounded-3xl bg-gradient-to-br from-brand-dark to-brand p-16 text-center">
-            <h2 className="mb-4 font-display text-4xl font-bold text-ink">
-              Make a weekend of it
-            </h2>
-            <p className="mb-7 text-lg text-ink/80">
-              Book direct for the best rate and a late checkout.
-            </p>
-            <Link href="/rooms">
-              <Button
-                variant="secondary"
-                size="lg"
-                pill
-                className="border-0 bg-ink text-fg"
-              >
-                Find your room
-              </Button>
-            </Link>
-          </div>
-        </section>
+        <CtaBanner
+          title="Make a weekend of it"
+          desc="Book direct for the best rate and a late checkout."
+        />
       </main>
 
       <SiteFooter />

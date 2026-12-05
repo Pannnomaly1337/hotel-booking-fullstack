@@ -3,7 +3,7 @@ import { Wine, Waves, Coffee, KeyRound } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SearchCard } from "@/components/search-card";
-import { Button } from "@/components/ui/button";
+import { CtaBanner } from "@/components/cta-banner";
 
 const amenities = [
   { icon: Wine, title: "Rooftop bar", desc: "Cocktails over the skyline, every evening." },
@@ -156,21 +156,10 @@ export default function HomePage() {
         </section>
 
         {/* CTA */}
-        <section className="px-6 pb-24 pt-12 md:px-18">
-          <div className="rounded-3xl bg-gradient-to-br from-brand-dark to-brand p-16 text-center">
-            <h2 className="mb-4 font-display text-4xl font-bold text-ink">
-              Your room is waiting
-            </h2>
-            <p className="mb-7 text-lg text-ink/80">
-              Book direct for the best rate and a late checkout.
-            </p>
-            <Link href="/rooms">
-              <Button variant="secondary" size="lg" pill className="bg-ink text-fg border-0">
-                Find your room
-              </Button>
-            </Link>
-          </div>
-        </section>
+        <CtaBanner
+          title="Your room is waiting"
+          desc="Book direct for the best rate and a late checkout."
+        />
       </main>
 
       <SiteFooter />
