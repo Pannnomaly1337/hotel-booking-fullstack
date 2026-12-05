@@ -21,6 +21,8 @@ import { Badge } from "@/components/ui/badge";
 const selectClass =
   "rounded-lg border border-border-2 bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-brand disabled:opacity-50";
 
+type Mode = "none" | "create" | "edit";
+
 interface FormState {
   firstName: string;
   lastName: string;
@@ -45,7 +47,8 @@ export function StaffPanel() {
   const createStaff = useCreateStaff();
   const updateStaff = useUpdateStaff();
 
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("none");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [err, setErr] = useState<string | null>(null);
   const [rowErr, setRowErr] = useState<{ id: string; msg: string } | null>(null);
@@ -53,8 +56,30 @@ export function StaffPanel() {
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
+  const startCreate = () => {
+    setMode("create");
+    setEditingId(null);
+    setForm(EMPTY);
+    setErr(null);
+  };
+
+  const startEdit = (u: PublicUser) => {
+    setMode("edit");
+    setEditingId(u.id);
+    setForm({
+      firstName: u.firstName,
+      lastName: u.lastName,
+      email: u.email,
+      phone: u.phone ?? "",
+      password: "",
+      role: u.role as StaffRole,
+    });
+    setErr(null);
+  };
+
   const close = () => {
-    setOpen(false);
+    setMode("none");
+    setEditingId(null);
     setForm(EMPTY);
     setErr(null);
   };
@@ -63,6 +88,25 @@ export function StaffPanel() {
     setErr(null);
     if (!form.firstName.trim() || !form.lastName.trim())
       return setErr("First and last name are required");
+
+    if (mode === "edit" && editingId) {
+      updateStaff.mutate(
+        {
+          id: editingId,
+          input: {
+            firstName: form.firstName.trim(),
+            lastName: form.lastName.trim(),
+            phone: form.phone.trim() || undefined,
+          },
+        },
+        {
+          onSuccess: close,
+          onError: (e) => setErr(apiErrorMessage(e, "Could not update staff")),
+        },
+      );
+      return;
+    }
+
     if (!/^\S+@\S+\.\S+$/.test(form.email))
       return setErr("A valid email is required");
     if (form.password.length < 8)
@@ -108,6 +152,7 @@ export function StaffPanel() {
   };
 
   const hasSelf = list.data?.some((u) => u.id === user?.id);
+  const saving = createStaff.isPending || updateStaff.isPending;
 
   return (
     <div className="space-y-6">
@@ -115,17 +160,21 @@ export function StaffPanel() {
         <h2 className="font-display text-lg font-semibold text-fg">
           Staff accounts
         </h2>
-        {!open && (
-          <Button size="sm" onClick={() => setOpen(true)}>
+        {mode === "none" && (
+          <Button size="sm" onClick={startCreate}>
             New staff
           </Button>
         )}
       </div>
 
-      {open && (
+      {mode !== "none" && (
         <Card>
           <CardBody className="space-y-4">
-            <p className="font-semibold text-fg">New staff account</p>
+            <p className="font-semibold text-fg">
+              {mode === "edit"
+                ? `Edit: ${form.firstName} ${form.lastName}`
+                : "New staff account"}
+            </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="First name">
                 <Input
@@ -139,50 +188,60 @@ export function StaffPanel() {
                   onChange={(e) => set("lastName", e.target.value)}
                 />
               </Field>
-              <Field label="Email">
-                <Input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => set("email", e.target.value)}
-                />
-              </Field>
+              {mode === "edit" ? (
+                <Field label="Email (read-only)">
+                  <Input value={form.email} disabled />
+                </Field>
+              ) : (
+                <Field label="Email">
+                  <Input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => set("email", e.target.value)}
+                  />
+                </Field>
+              )}
               <Field label="Phone (optional)">
                 <Input
                   value={form.phone}
                   onChange={(e) => set("phone", e.target.value)}
                 />
               </Field>
-              <Field label="Password (min 8)">
-                <Input
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => set("password", e.target.value)}
-                />
-              </Field>
-              <Field label="Role">
-                <select
-                  className={`${selectClass} w-full`}
-                  value={form.role}
-                  onChange={(e) => set("role", e.target.value as StaffRole)}
-                >
-                  {ASSIGNABLE_ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              {mode === "create" && (
+                <>
+                  <Field label="Password (min 8)">
+                    <Input
+                      type="password"
+                      value={form.password}
+                      onChange={(e) => set("password", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Role">
+                    <select
+                      className={`${selectClass} w-full`}
+                      value={form.role}
+                      onChange={(e) => set("role", e.target.value as StaffRole)}
+                    >
+                      {ASSIGNABLE_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </>
+              )}
             </div>
             {err && <p className="text-sm text-danger">{err}</p>}
             <div className="flex gap-3">
-              <Button onClick={submit} disabled={createStaff.isPending}>
-                {createStaff.isPending ? "Creating…" : "Create"}
+              <Button onClick={submit} disabled={saving}>
+                {saving
+                  ? "Saving…"
+                  : mode === "edit"
+                    ? "Save changes"
+                    : "Create"}
               </Button>
-              <Button
-                variant="secondary"
-                onClick={close}
-                disabled={createStaff.isPending}
-              >
+              <Button variant="secondary" onClick={close} disabled={saving}>
                 Cancel
               </Button>
             </div>
@@ -211,16 +270,26 @@ export function StaffPanel() {
                       {u.isActive ? "Active" : "Disabled"}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-sm text-dim">{u.email}</p>
+                  <p className="mt-1 text-sm text-dim">
+                    {u.email}
+                    {u.phone ? ` · ${u.phone}` : ""}
+                  </p>
                   {rowErr?.id === u.id && (
                     <p className="mt-2 text-sm text-danger">{rowErr.msg}</p>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => startEdit(u)}
+                  >
+                    Edit
+                  </Button>
                   <select
                     className={selectClass}
                     value={u.role}
-                    disabled={isSelf || updateStaff.isPending}
+                    disabled={isSelf || saving}
                     onChange={(e) =>
                       changeRole(u, e.target.value as StaffRole)
                     }
@@ -234,7 +303,7 @@ export function StaffPanel() {
                   <Button
                     size="sm"
                     variant={u.isActive ? "danger" : "secondary"}
-                    disabled={isSelf || updateStaff.isPending}
+                    disabled={isSelf || saving}
                     onClick={() => toggleActive(u)}
                   >
                     {u.isActive ? "Deactivate" : "Activate"}

@@ -7,6 +7,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   "pricing.max_increase_pct": "100",
 };
 
+const NUMERIC_SETTINGS = new Set<string>(["pricing.max_increase_pct"]);
+
 @Injectable()
 export class SettingsService {
   private readonly cache = new Map<string, string>();
@@ -40,6 +42,12 @@ export class SettingsService {
   async set(key: string, value: string, actor: AuditActor) {
     if (!(key in SETTING_DEFAULTS)) {
       throw new BadRequestException(`Unknown setting: ${key}`);
+    }
+    if (NUMERIC_SETTINGS.has(key)) {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0) {
+        throw new BadRequestException(`${key} must be a number >= 0`);
+      }
     }
     const before = await this.prisma.setting.findUnique({ where: { key } });
     const after = await this.prisma.setting.upsert({
