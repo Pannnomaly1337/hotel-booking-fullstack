@@ -17,6 +17,7 @@ import { AuditModule } from "./modules/audit/audit.module";
 import { ReviewsModule } from "./modules/reviews/reviews.module";
 import { MailModule } from "./modules/mail/mail.module";
 import { SettingsModule } from "./modules/settings/settings.module";
+import { AnalyticsModule } from "./modules/analytics/analytics.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
@@ -43,6 +44,7 @@ import { HealthController } from "./health.controller";
     ReviewsModule,
     MailModule,
     SettingsModule,
+    AnalyticsModule,
   ],
   controllers: [HealthController],
   providers: [
