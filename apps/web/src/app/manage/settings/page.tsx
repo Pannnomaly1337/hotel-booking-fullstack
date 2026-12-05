@@ -7,6 +7,7 @@ import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { PricingSettingsPanel } from "@/components/admin/pricing-settings-panel";
 import { RoomTypesPanel } from "@/components/admin/room-types-panel";
+import { StaffPanel } from "@/components/admin/staff-panel";
 
 type Tab = "pricing" | "room-types" | "staff";
 
@@ -39,9 +40,7 @@ export default function AdminSettingsPage() {
             onClick={() => setTab(t.id)}
             className={cn(
               "rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
-              tab === t.id
-                ? "bg-brand text-ink"
-                : "text-dim hover:text-fg",
+              tab === t.id ? "bg-brand text-ink" : "text-dim hover:text-fg",
             )}
           >
             {t.label}
@@ -51,24 +50,7 @@ export default function AdminSettingsPage() {
 
       {tab === "pricing" && <PricingSettingsPanel />}
       {tab === "room-types" && <RoomTypesPanel />}
-      {tab === "staff" && (
-        <PlaceholderPanel title="Staff account management" milestone="M5.4.4d" />
-      )}
-    </div>
-  );
-}
-
-function PlaceholderPanel({
-  title,
-  milestone,
-}: {
-  title: string;
-  milestone: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-dashed border-border-2 bg-surface/50 p-10 text-center">
-      <p className="font-display text-lg font-semibold text-fg">{title}</p>
-      <p className="mt-2 text-sm text-dim">Coming in {milestone}</p>
+      {tab === "staff" && <StaffPanel />}
     </div>
   );
 }
