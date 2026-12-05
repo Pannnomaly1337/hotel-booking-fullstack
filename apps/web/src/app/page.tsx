@@ -48,7 +48,7 @@ export default function HomePage() {
         </section>
 
         {/* STORY */}
-        <section className="flex flex-wrap items-center gap-14 px-6 py-24 md:px-18">
+        <section className="flex flex-wrap items-center gap-14 px-6 pt-24 pb-14 md:px-18">
           <div className="h-80 min-w-0 flex-[1_1_380px] rounded-3xl border border-border bg-[#1b1430]" />
           <div className="min-w-0 flex-[1_1_380px]">
             <div className="mb-4 text-xs font-semibold uppercase tracking-[3px] text-brand">
@@ -62,7 +62,36 @@ export default function HomePage() {
               Today it&apos;s eighteen rooms, a rooftop bar, and a team that
               remembers how you take your coffee.
             </p>
+            <Link
+              href="/about"
+              className="inline-block border-b-2 border-brand pb-1 text-sm font-semibold text-fg"
+            >
+              Read our story →
+            </Link>
           </div>
+        </section>
+
+        {/* EXPERIENCES */}
+        <section className="flex flex-wrap-reverse items-center gap-14 px-6 pb-24 pt-10 md:px-18">
+          <div className="min-w-0 flex-[1_1_380px]">
+            <div className="mb-4 text-xs font-semibold uppercase tracking-[3px] text-brand">
+              Experiences
+            </div>
+            <h2 className="mb-5 font-display text-4xl font-semibold leading-tight">
+              More than a room
+            </h2>
+            <p className="mb-7 text-base leading-loose text-muted">
+              From rooftop evenings and a quiet pool to slow mornings in the
+              courtyard — the small pleasures that fill the time between.
+            </p>
+            <Link
+              href="/experiences"
+              className="inline-block border-b-2 border-brand pb-1 text-sm font-semibold text-fg"
+            >
+              Explore experiences →
+            </Link>
+          </div>
+          <div className="h-80 min-w-0 flex-[1_1_380px] rounded-3xl border border-border bg-[#211a36]" />
         </section>
 
         {/* AMENITIES */}

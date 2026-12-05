@@ -24,7 +24,12 @@ export function SiteFooter() {
               <Link href="/about" className="transition-colors hover:text-fg">
                 Our Story
               </Link>
-              <span>Experiences</span>
+              <Link
+                href="/experiences"
+                className="transition-colors hover:text-fg"
+              >
+                Experiences
+              </Link>
             </div>
           </div>
           <div>
