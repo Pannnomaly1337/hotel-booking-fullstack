@@ -7,6 +7,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { AnalyticsCharts } from "@/components/admin/analytics-charts";
 
 const DAY_MS = 86400000;
 
@@ -131,6 +132,8 @@ export default function AnalyticsPage() {
               sub={`${q.data.totals.bookings} bookings`}
             />
           </div>
+
+          <AnalyticsCharts data={q.data} />
 
           <Card>
             <CardBody className="space-y-4">
