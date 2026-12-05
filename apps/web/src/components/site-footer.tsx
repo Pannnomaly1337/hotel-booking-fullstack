@@ -30,18 +30,36 @@ export function SiteFooter() {
               >
                 Experiences
               </Link>
+              <Link href="/contact" className="transition-colors hover:text-fg">
+                Contact
+              </Link>
             </div>
           </div>
           <div>
             <div className="mb-3.5 text-xs font-semibold uppercase tracking-wide text-brand-light">
               Reach us
             </div>
-            <div className="text-sm leading-loose">
-              +66 2 000 0000
-              <br />
-              stay@aurelia.co
-              <br />
-              @aureliahotel
+            <div className="flex flex-col gap-1 text-sm leading-loose">
+              <a
+                href="tel:+6620000000"
+                className="transition-colors hover:text-fg"
+              >
+                +66 2 000 0000
+              </a>
+              <a
+                href="mailto:stay@aurelia.co"
+                className="transition-colors hover:text-fg"
+              >
+                stay@aurelia.co
+              </a>
+              <a
+                href="https://instagram.com/aureliahotel"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-fg"
+              >
+                @aureliahotel
+              </a>
             </div>
           </div>
         </div>
