@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -17,29 +17,38 @@ import { formatTHB } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
 import { useRoomType, type RoomTypeWithAvailability } from "@/lib/hooks/use-rooms";
 import { useCreateBooking } from "@/lib/hooks/use-bookings";
-import { usePricingQuote } from "@/lib/hooks/use-pricing";
-import { PricePreview } from "@/components/price-preview";
-import { useRoomReviews } from "@/lib/hooks/use-reviews";
-import { StarRating } from "@/components/star-rating";
 import type { PublicUser } from "@repo/types";
 
-const schema = z
-  .object({
-    checkIn: z.string().min(1, "Required"),
-    checkOut: z.string().min(1, "Required"),
-    adults: z.coerce.number().min(1),
-    children: z.coerce.number().min(0),
-    guestFirstName: z.string().min(1, "Required"),
-    guestLastName: z.string().min(1, "Required"),
-    guestEmail: z.string().email("Invalid email"),
-    guestPhone: z.string().min(1, "Required"),
-    specialRequest: z.string().optional(),
-  })
-  .refine((d) => d.checkOut > d.checkIn, {
-    message: "Check-out must be after check-in",
-    path: ["checkOut"],
-  });
-type FormValues = z.infer<typeof schema>;
+function makeSchema(maxAdults: number, maxChildren: number) {
+  return z
+    .object({
+      checkIn: z.string().min(1, "Required"),
+      checkOut: z.string().min(1, "Required"),
+      adults: z.coerce
+        .number()
+        .min(1, "At least 1 adult")
+        .max(maxAdults, `This room holds up to ${maxAdults} adults`),
+      children: z.coerce
+        .number()
+        .min(0)
+        .max(
+          maxChildren,
+          maxChildren > 0
+            ? `This room holds up to ${maxChildren} children`
+            : "This room does not allow children",
+        ),
+      guestFirstName: z.string().min(1, "Required"),
+      guestLastName: z.string().min(1, "Required"),
+      guestEmail: z.string().email("Invalid email"),
+      guestPhone: z.string().min(1, "Required"),
+      specialRequest: z.string().optional(),
+    })
+    .refine((d) => d.checkOut > d.checkIn, {
+      message: "Check-out must be after check-in",
+      path: ["checkOut"],
+    });
+}
+type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 function BookingPanel({
   room,
@@ -53,23 +62,22 @@ function BookingPanel({
   const router = useRouter();
   const createBooking = useCreateBooking();
   const [err, setErr] = useState<string | null>(null);
-  const [drift, setDrift] = useState<{
-    bookingId: string;
-    was: string;
-    now: string;
-  } | null>(null);
+
+  const schema = useMemo(
+    () => makeSchema(room.maxAdults, room.maxChildren),
+    [room.maxAdults, room.maxChildren],
+  );
 
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       checkIn: prefill.checkIn,
       checkOut: prefill.checkOut,
-      adults: Number(prefill.adults) || 1,
+      adults: Math.min(Number(prefill.adults) || 1, room.maxAdults),
       children: 0,
       guestFirstName: user.firstName,
       guestLastName: user.lastName,
@@ -79,31 +87,14 @@ function BookingPanel({
     },
   });
 
-  const checkIn = watch("checkIn");
-  const checkOut = watch("checkOut");
-  const quote = usePricingQuote(room.id, checkIn, checkOut);
-
   const onSubmit = async (v: FormValues) => {
     setErr(null);
-    setDrift(null);
     try {
-      const previewSubtotal = quote.data?.roomSubtotal;
       const booking = await createBooking.mutateAsync({
         roomTypeId: room.id,
         ...v,
       });
-      if (
-        previewSubtotal != null &&
-        Number(previewSubtotal) !== Number(booking.roomSubtotal)
-      ) {
-        setDrift({
-          bookingId: booking.id,
-          was: previewSubtotal,
-          now: booking.roomSubtotal,
-        });
-        return;
-      }
-      router.push(`/bookings/${booking.id}`);
+      router.push(`/bookings/${booking.id}`); // ไปหน้าสรุป + จ่าย (W3)
     } catch (e) {
       const msg =
         (e as AxiosError<{ message?: string }>)?.response?.data?.message ??
@@ -113,7 +104,7 @@ function BookingPanel({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       {err && (
         <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
           {err}
@@ -138,11 +129,42 @@ function BookingPanel({
       <div className="flex gap-3">
         <div className="flex-1 space-y-2">
           <Label htmlFor="adults">Adults</Label>
-          <Input id="adults" type="number" min={1} {...register("adults")} />
+          <Input
+            id="adults"
+            type="number"
+            min={1}
+            max={room.maxAdults}
+            {...register("adults")}
+          />
+          {errors.adults ? (
+            <p className="text-xs text-danger">{errors.adults.message}</p>
+          ) : (
+            <p className="text-xs text-faint">
+              Up to {room.maxAdults} {room.maxAdults === 1 ? "adult" : "adults"}
+            </p>
+          )}
         </div>
         <div className="flex-1 space-y-2">
           <Label htmlFor="children">Children</Label>
-          <Input id="children" type="number" min={0} {...register("children")} />
+          <Input
+            id="children"
+            type="number"
+            min={0}
+            max={room.maxChildren}
+            disabled={room.maxChildren === 0}
+            {...register("children")}
+          />
+          {errors.children ? (
+            <p className="text-xs text-danger">{errors.children.message}</p>
+          ) : (
+            <p className="text-xs text-faint">
+              {room.maxChildren > 0
+                ? `Up to ${room.maxChildren} ${
+                    room.maxChildren === 1 ? "child" : "children"
+                  }`
+                : "Not allowed"}
+            </p>
+          )}
         </div>
       </div>
       <div className="space-y-2">
@@ -172,97 +194,17 @@ function BookingPanel({
         <Input id="specialRequest" {...register("specialRequest")} />
       </div>
 
-      {quote.data ? (
-        <PricePreview quote={quote.data} />
-      ) : quote.isFetching ? (
-        <p className="text-center text-xs text-faint">Calculating price…</p>
-      ) : (
-        <p className="text-center text-xs text-faint">
-          Pick your dates to see the price.
-        </p>
-      )}
-
-      {drift ? (
-        <div className="space-y-3 rounded-lg border border-brand/40 bg-brand/10 p-3">
-          <p className="text-sm text-fg">
-            The price changed while you were booking — room subtotal went from{" "}
-            <span className="text-faint line-through">{formatTHB(drift.was)}</span>{" "}
-            to{" "}
-            <span className="font-semibold text-brand-light">
-              {formatTHB(drift.now)}
-            </span>
-            . Your room is held at the current price — review the full total
-            before you pay.
-          </p>
-          <Button
-            type="button"
-            className="w-full"
-            onClick={() => router.push(`/bookings/${drift.bookingId}`)}
-          >
-            Review & pay
-          </Button>
-        </div>
-      ) : (
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={createBooking.isPending}
-        >
-          {createBooking.isPending ? "Reserving…" : "Reserve"}
-        </Button>
-      )}
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={createBooking.isPending}
+      >
+        {createBooking.isPending ? "Reserving…" : "Reserve"}
+      </Button>
+      <p className="text-center text-xs text-faint">
+        Taxes &amp; total are confirmed on the next step.
+      </p>
     </form>
-  );
-}
-
-function RoomReviews({ roomTypeId }: { roomTypeId: string }) {
-  const { data, isLoading } = useRoomReviews(roomTypeId);
-
-  if (isLoading) return null;
-
-  return (
-    <div className="mt-8">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 className="font-display text-lg font-semibold">Guest reviews</h2>
-        {data && data.count > 0 && (
-          <>
-            <StarRating value={Math.round(data.average ?? 0)} readOnly size="sm" />
-            <span className="text-sm text-dim">
-              {(data.average ?? 0).toFixed(1)} · {data.count} review
-              {data.count > 1 ? "s" : ""}
-            </span>
-          </>
-        )}
-      </div>
-
-      {!data || data.count === 0 ? (
-        <p className="text-sm text-dim">No reviews yet.</p>
-      ) : (
-        <ul className="space-y-3">
-          {data.items.map((r) => (
-            <li
-              key={r.id}
-              className="rounded-xl border border-border bg-surface p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <StarRating value={r.rating} readOnly size="sm" />
-                  <span className="text-sm font-semibold text-fg">
-                    {r.booker.firstName}
-                  </span>
-                </div>
-                <span className="text-xs text-faint">
-                  {new Date(r.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              {r.comment && (
-                <p className="mt-2 text-sm text-muted">{r.comment}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -318,7 +260,6 @@ function RoomDetailContent() {
             </ul>
           </div>
         )}
-        <RoomReviews roomTypeId={room.id} />
       </div>
 
       <div className="h-fit rounded-2xl border border-border bg-surface p-6 lg:sticky lg:top-6">
