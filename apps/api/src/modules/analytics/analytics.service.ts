@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { BookingStatus } from "@prisma/client";
+import { BookingStatus, Role } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AnalyticsQueryDto } from "./dto/analytics-query.dto";
 
@@ -7,6 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
 
 const REALIZED: BookingStatus[] = ["confirmed", "checked_in", "checked_out"];
+const STAFF_ROLES: Role[] = ["frontdesk", "housekeeping", "manager", "admin"];
 
 function startOfUTCDay(d: Date): Date {
   return new Date(
@@ -30,6 +31,106 @@ function round(n: number, dp: number): number {
 @Injectable()
 export class AnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async operations() {
+    const now = new Date();
+    const todayStart = startOfUTCDay(now);
+    const tomorrowStart = new Date(todayStart.getTime() + DAY_MS);
+    const monthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+    );
+    const lastMonthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
+    );
+
+    const [
+      arrivals,
+      departures,
+      pendingHolds,
+      roomsTotal,
+      roomsAvailable,
+      activeStaff,
+      ratingAgg,
+      thisMonth,
+      lastMonth,
+      topTypes,
+    ] = await Promise.all([
+      this.prisma.booking.count({
+        where: {
+          checkIn: { gte: todayStart, lt: tomorrowStart },
+          status: { in: ["confirmed", "checked_in"] },
+        },
+      }),
+      this.prisma.booking.count({
+        where: {
+          checkOut: { gte: todayStart, lt: tomorrowStart },
+          status: { in: ["checked_in", "checked_out"] },
+        },
+      }),
+      this.prisma.booking.count({
+        where: { status: "pending", expiresAt: { gt: now } },
+      }),
+      this.prisma.room.count(),
+      this.prisma.room.count({ where: { status: "available" } }),
+      this.prisma.user.count({
+        where: { isActive: true, role: { in: STAFF_ROLES } },
+      }),
+      this.prisma.review.aggregate({
+        where: { deletedAt: null },
+        _avg: { rating: true },
+        _count: { rating: true },
+      }),
+      this.prisma.booking.count({
+        where: { createdAt: { gte: monthStart }, status: { in: REALIZED } },
+      }),
+      this.prisma.booking.count({
+        where: {
+          createdAt: { gte: lastMonthStart, lt: monthStart },
+          status: { in: REALIZED },
+        },
+      }),
+      this.prisma.booking.groupBy({
+        by: ["roomTypeId"],
+        where: { status: { in: REALIZED } },
+        _count: { roomTypeId: true },
+        orderBy: { _count: { roomTypeId: "desc" } },
+        take: 5,
+      }),
+    ]);
+
+    const typeNames = await this.prisma.roomType.findMany({
+      where: { id: { in: topTypes.map((t) => t.roomTypeId) } },
+      select: { id: true, name: true },
+    });
+    const nameById = new Map(typeNames.map((t) => [t.id, t.name]));
+
+    const avg = ratingAgg._avg.rating;
+
+    return {
+      asOf: now.toISOString(),
+      today: { arrivals, departures },
+      pendingHolds,
+      rooms: { total: roomsTotal, available: roomsAvailable },
+      activeStaff,
+      rating: {
+        average: avg !== null ? round(avg, 2) : null,
+        count: ratingAgg._count.rating,
+      },
+      bookingsMoM: {
+        thisMonth,
+        lastMonth,
+        changePct:
+          lastMonth > 0
+            ? round(((thisMonth - lastMonth) / lastMonth) * 100, 1)
+            : null,
+      },
+      topRoomTypes: topTypes.map((t) => ({
+        roomTypeId: t.roomTypeId,
+        name: nameById.get(t.roomTypeId) ?? "—",
+        bookings: t._count.roomTypeId,
+      })),
+    };
+  }
 
   async overview(query: AnalyticsQueryDto) {
     const toExclusive = query.to

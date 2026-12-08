@@ -12,4 +12,9 @@ export class AnalyticsController {
   async overview(@Query() query: AnalyticsQueryDto) {
     return { success: true, data: await this.analytics.overview(query) };
   }
+
+  @Get("operations")
+  async operations() {
+    return { success: true, data: await this.analytics.operations() };
+  }
 }
