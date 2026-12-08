@@ -78,6 +78,40 @@ export function useDeleteRoomType() {
   });
 }
 
+const ADMIN_KEY = ["room-types", "admin"];
+
+export function useAdminRoomTypes() {
+  return useQuery({
+    queryKey: ADMIN_KEY,
+    queryFn: async () => {
+      const { data } = await api.get<ApiResponse<RoomType[]>>(
+        "/room-types/manage/all",
+      );
+      return data.data ?? [];
+    },
+  });
+}
+
+export function useArchiveRoomType() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      archived,
+    }: {
+      id: string;
+      archived: boolean;
+    }) => {
+      const { data } = await api.patch<ApiResponse<RoomType>>(
+        `/room-types/${id}/archive`,
+        { archived },
+      );
+      return data.data;
+    },
+    onSuccess: () => invalidate(qc),
+  });
+}
+
 export interface CreateRoomInput {
   roomNumber: number;
   floor: number;

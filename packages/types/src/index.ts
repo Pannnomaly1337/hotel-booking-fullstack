@@ -89,6 +89,7 @@ export interface RoomType {
   sizeSqm: number;
   images: string[];
   amenities: string[];
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

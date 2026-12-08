@@ -3,10 +3,11 @@
 import { useState } from "react";
 import type { RoomType } from "@repo/types";
 import {
-  useRoomTypes,
+  useAdminRoomTypes,
   useCreateRoomType,
   useUpdateRoomType,
   useDeleteRoomType,
+  useArchiveRoomType,
   type RoomTypeInput,
 } from "@/lib/hooks/use-admin-rooms";
 import { apiErrorMessage, formatTHB } from "@/lib/utils";
@@ -73,10 +74,11 @@ function csv(s: string): string[] {
 }
 
 export function RoomTypesPanel() {
-  const list = useRoomTypes();
+  const list = useAdminRoomTypes();
   const createType = useCreateRoomType();
   const updateType = useUpdateRoomType();
   const deleteType = useDeleteRoomType();
+  const archiveType = useArchiveRoomType();
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<RoomType | null>(null);
@@ -163,6 +165,17 @@ export function RoomTypesPanel() {
         setRowErr({ id, msg: apiErrorMessage(e, "Could not delete room type") });
       },
     });
+  };
+
+  const toggleArchive = (t: RoomType) => {
+    setRowErr(null);
+    archiveType.mutate(
+      { id: t.id, archived: !t.archivedAt },
+      {
+        onError: (e) =>
+          setRowErr({ id: t.id, msg: apiErrorMessage(e, "Could not update") }),
+      },
+    );
   };
 
   const saving = createType.isPending || updateType.isPending;
@@ -309,6 +322,7 @@ export function RoomTypesPanel() {
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-fg">{t.name}</span>
                   <Badge tone="muted">{t.slug}</Badge>
+                  {t.archivedAt && <Badge tone="danger">Archived</Badge>}
                 </div>
                 <p className="mt-1 text-sm text-dim">
                   {formatTHB(t.basePrice)} · {t.bedType} · up to {t.maxAdults}{" "}
@@ -325,6 +339,14 @@ export function RoomTypesPanel() {
                   onClick={() => startEdit(t)}
                 >
                   Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => toggleArchive(t)}
+                  disabled={archiveType.isPending}
+                >
+                  {t.archivedAt ? "Restore" : "Archive"}
                 </Button>
                 {confirmId === t.id ? (
                   <>
