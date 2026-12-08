@@ -6,6 +6,7 @@ import { useRooms } from "@/lib/hooks/use-staff";
 import {
   useRoomTypes,
   useCreateRoom,
+  useUpdateRoom,
   useDeleteRoom,
 } from "@/lib/hooks/use-admin-rooms";
 import { apiErrorMessage } from "@/lib/utils";
@@ -32,6 +33,7 @@ export function RoomsPanel() {
   const [typeFilter, setTypeFilter] = useState("");
   const list = useRooms(typeFilter ? { roomTypeId: typeFilter } : {});
   const createRoom = useCreateRoom();
+  const updateRoom = useUpdateRoom();
   const deleteRoom = useDeleteRoom();
 
   const [open, setOpen] = useState(false);
@@ -41,6 +43,11 @@ export function RoomsPanel() {
   const [err, setErr] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [rowErr, setRowErr] = useState<{ id: string; msg: string } | null>(null);
+
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editNumber, setEditNumber] = useState("");
+  const [editFloor, setEditFloor] = useState("");
+  const [editErr, setEditErr] = useState<string | null>(null);
 
   const close = () => {
     setOpen(false);
@@ -64,6 +71,38 @@ export function RoomsPanel() {
       {
         onSuccess: close,
         onError: (e) => setErr(apiErrorMessage(e, "Could not create room")),
+      },
+    );
+  };
+
+  const startEdit = (id: string, number: number, roomFloor: number) => {
+    setRowErr(null);
+    setConfirmId(null);
+    setEditId(id);
+    setEditNumber(String(number));
+    setEditFloor(String(roomFloor));
+    setEditErr(null);
+  };
+
+  const cancelEdit = () => {
+    setEditId(null);
+    setEditErr(null);
+  };
+
+  const saveEdit = (id: string) => {
+    setEditErr(null);
+    const n = Number(editNumber);
+    const f = Number(editFloor);
+    if (!Number.isInteger(n) || n < 1)
+      return setEditErr("Room number must be a positive integer");
+    if (!Number.isInteger(f) || f < 0)
+      return setEditErr("Floor must be 0 or more");
+
+    updateRoom.mutate(
+      { id, input: { roomNumber: n, floor: f } },
+      {
+        onSuccess: () => setEditId(null),
+        onError: (e) => setEditErr(apiErrorMessage(e, "Could not update room")),
       },
     );
   };
@@ -165,54 +204,110 @@ export function RoomsPanel() {
       <div className="space-y-3">
         {list.data?.map((r) => (
           <Card key={r.id}>
-            <CardBody className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-fg">
-                    Room {r.roomNumber}
+            {editId === r.id ? (
+              <CardBody className="space-y-4">
+                <p className="font-semibold text-fg">
+                  Edit Room {r.roomNumber}{" "}
+                  <span className="font-normal text-dim">
+                    · {r.roomType?.name ?? "—"}
                   </span>
-                  <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
-                </div>
-                <p className="mt-1 text-sm text-dim">
-                  Floor {r.floor} · {r.roomType?.name ?? "—"}
                 </p>
-                {rowErr?.id === r.id && (
-                  <p className="mt-2 text-sm text-danger">{rowErr.msg}</p>
-                )}
-              </div>
-              <div className="flex shrink-0 gap-2">
-                {confirmId === r.id ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => remove(r.id)}
-                      disabled={deleteRoom.isPending}
-                    >
-                      Confirm
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setConfirmId(null)}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
+                <div className="grid max-w-md gap-4 sm:grid-cols-2">
+                  <Field label="Room number">
+                    <Input
+                      type="number"
+                      min={1}
+                      value={editNumber}
+                      onChange={(e) => setEditNumber(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Floor">
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editFloor}
+                      onChange={(e) => setEditFloor(e.target.value)}
+                    />
+                  </Field>
+                </div>
+                {editErr && <p className="text-sm text-danger">{editErr}</p>}
+                <div className="flex gap-3">
                   <Button
                     size="sm"
-                    variant="danger"
-                    onClick={() => {
-                      setRowErr(null);
-                      setConfirmId(r.id);
-                    }}
+                    onClick={() => saveEdit(r.id)}
+                    disabled={updateRoom.isPending}
                   >
-                    Delete
+                    {updateRoom.isPending ? "Saving…" : "Save"}
                   </Button>
-                )}
-              </div>
-            </CardBody>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={cancelEdit}
+                    disabled={updateRoom.isPending}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </CardBody>
+            ) : (
+              <CardBody className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-fg">
+                      Room {r.roomNumber}
+                    </span>
+                    <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
+                  </div>
+                  <p className="mt-1 text-sm text-dim">
+                    Floor {r.floor} · {r.roomType?.name ?? "—"}
+                  </p>
+                  {rowErr?.id === r.id && (
+                    <p className="mt-2 text-sm text-danger">{rowErr.msg}</p>
+                  )}
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  {confirmId === r.id ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => remove(r.id)}
+                        disabled={deleteRoom.isPending}
+                      >
+                        Confirm
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setConfirmId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => startEdit(r.id, r.roomNumber, r.floor)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          setRowErr(null);
+                          setConfirmId(r.id);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </CardBody>
+            )}
           </Card>
         ))}
       </div>

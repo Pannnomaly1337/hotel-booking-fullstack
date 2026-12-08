@@ -100,6 +100,31 @@ export function useCreateRoom() {
   });
 }
 
+export interface UpdateRoomInput {
+  roomNumber?: number;
+  floor?: number;
+}
+
+export function useUpdateRoom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      input,
+    }: {
+      id: string;
+      input: UpdateRoomInput;
+    }) => {
+      const { data } = await api.patch<ApiResponse<Room>>(
+        `/rooms/${id}`,
+        input,
+      );
+      return data.data;
+    },
+    onSuccess: () => invalidateRooms(qc),
+  });
+}
+
 export function useDeleteRoom() {
   const qc = useQueryClient();
   return useMutation({

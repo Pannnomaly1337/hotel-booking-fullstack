@@ -11,6 +11,7 @@ import type { AuditActor } from "../audit/audit.types";
 import { CreateRoomTypeDto } from "./dto/create-room-type.dto";
 import { UpdateRoomTypeDto } from "./dto/update-room-type.dto";
 import { CreateRoomDto } from "./dto/create-room.dto";
+import { UpdateRoomDto } from "./dto/update-room.dto";
 import { SearchAvailabilityDto } from "./dto/search-availability.dto";
 import { ListRoomsDto } from "./dto/list-rooms.dto";
 
@@ -158,6 +159,32 @@ export class RoomsService {
       before: snapshot,
     });
     return { id, deleted: true };
+  }
+
+  async updateRoom(id: string, dto: UpdateRoomDto, actor: AuditActor) {
+    const before = await this.prisma.room.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Room not found");
+
+    if (dto.roomNumber !== undefined && dto.roomNumber !== before.roomNumber) {
+      const clash = await this.prisma.room.findUnique({
+        where: { roomNumber: dto.roomNumber },
+      });
+      if (clash) throw new ConflictException("Room number already exists");
+    }
+
+    const after = await this.prisma.room.update({
+      where: { id },
+      data: { roomNumber: dto.roomNumber, floor: dto.floor },
+    });
+    this.audit.record({
+      actor,
+      action: "updated",
+      entity: "room",
+      entityId: id,
+      before,
+      after,
+    });
+    return after;
   }
 
   async createRoomType(dto: CreateRoomTypeDto, actor: AuditActor) {
