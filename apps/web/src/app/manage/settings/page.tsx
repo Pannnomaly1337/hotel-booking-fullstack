@@ -7,13 +7,15 @@ import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { PricingSettingsPanel } from "@/components/admin/pricing-settings-panel";
 import { RoomTypesPanel } from "@/components/admin/room-types-panel";
+import { RoomsPanel } from "@/components/admin/rooms-panel";
 import { StaffPanel } from "@/components/admin/staff-panel";
 
-type Tab = "pricing" | "room-types" | "staff";
+type Tab = "pricing" | "room-types" | "rooms" | "staff";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "pricing", label: "Pricing" },
   { id: "room-types", label: "Room types" },
+  { id: "rooms", label: "Rooms" },
   { id: "staff", label: "Staff accounts" },
 ];
 
@@ -50,6 +52,7 @@ export default function AdminSettingsPage() {
 
       {tab === "pricing" && <PricingSettingsPanel />}
       {tab === "room-types" && <RoomTypesPanel />}
+      {tab === "rooms" && <RoomsPanel />}
       {tab === "staff" && <StaffPanel />}
     </div>
   );

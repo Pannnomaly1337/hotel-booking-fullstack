@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ApiResponse, RoomType } from "@repo/types";
+import type { ApiResponse, Room, RoomType } from "@repo/types";
 import { api } from "@/lib/api";
 
 export interface RoomTypeInput {
@@ -75,5 +75,38 @@ export function useDeleteRoomType() {
       return id;
     },
     onSuccess: () => invalidate(qc),
+  });
+}
+
+export interface CreateRoomInput {
+  roomNumber: number;
+  floor: number;
+  roomTypeId: string;
+}
+
+function invalidateRooms(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["staff-rooms"] });
+  qc.invalidateQueries({ queryKey: ["rooms"] });
+}
+
+export function useCreateRoom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateRoomInput) => {
+      const { data } = await api.post<ApiResponse<Room>>("/rooms", input);
+      return data.data;
+    },
+    onSuccess: () => invalidateRooms(qc),
+  });
+}
+
+export function useDeleteRoom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/rooms/${id}`);
+      return id;
+    },
+    onSuccess: () => invalidateRooms(qc),
   });
 }
