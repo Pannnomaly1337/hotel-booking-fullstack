@@ -10,6 +10,7 @@ import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
 import { CreateRoomTypeDto } from "./dto/create-room-type.dto";
 import { UpdateRoomTypeDto } from "./dto/update-room-type.dto";
+import { ArchiveRoomTypeDto } from "./dto/archive-room-type.dto";
 import { CreateRoomDto } from "./dto/create-room.dto";
 import { UpdateRoomDto } from "./dto/update-room.dto";
 import { SearchAvailabilityDto } from "./dto/search-availability.dto";
@@ -32,14 +33,25 @@ export class RoomsService {
 
   async listRoomTypes() {
     return this.prisma.roomType.findMany({
+      where: { archivedAt: null },
       orderBy: { basePrice: "asc" },
       include: { _count: { select: { rooms: true } } },
     });
   }
 
+  async listRoomTypesForAdmin() {
+    return this.prisma.roomType.findMany({
+      orderBy: [
+        { archivedAt: { sort: "asc", nulls: "first" } },
+        { basePrice: "asc" },
+      ],
+      include: { _count: { select: { rooms: true, bookings: true } } },
+    });
+  }
+
   async getRoomType(slug: string) {
-    const type = await this.prisma.roomType.findUnique({
-      where: { slug },
+    const type = await this.prisma.roomType.findFirst({
+      where: { slug, archivedAt: null },
       include: { _count: { select: { rooms: true } } },
     });
     if (!type) throw new NotFoundException("Room type not found");
@@ -80,6 +92,7 @@ export class RoomsService {
     }
 
     const types = await this.prisma.roomType.findMany({
+      where: { archivedAt: null },
       orderBy: { basePrice: "asc" },
     });
 
@@ -209,6 +222,28 @@ export class RoomsService {
     this.audit.record({
       actor,
       action: "updated",
+      entity: "room_type",
+      entityId: id,
+      before,
+      after,
+    });
+    return after;
+  }
+
+  async archiveRoomType(
+    id: string,
+    dto: ArchiveRoomTypeDto,
+    actor: AuditActor,
+  ) {
+    const before = await this.prisma.roomType.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Room type not found");
+    const after = await this.prisma.roomType.update({
+      where: { id },
+      data: { archivedAt: dto.archived ? new Date() : null },
+    });
+    this.audit.record({
+      actor,
+      action: dto.archived ? "archived" : "restored",
       entity: "room_type",
       entityId: id,
       before,
