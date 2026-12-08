@@ -10,6 +10,7 @@ import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
 import { CreateRoomTypeDto } from "./dto/create-room-type.dto";
 import { UpdateRoomTypeDto } from "./dto/update-room-type.dto";
+import { CreateRoomDto } from "./dto/create-room.dto";
 import { SearchAvailabilityDto } from "./dto/search-availability.dto";
 import { ListRoomsDto } from "./dto/list-rooms.dto";
 
@@ -108,6 +109,55 @@ export class RoomsService {
       orderBy: [{ floor: "asc" }, { roomNumber: "asc" }],
       include: { roomType: { select: { name: true, slug: true } } },
     });
+  }
+
+  async createRoom(dto: CreateRoomDto, actor: AuditActor) {
+    const type = await this.prisma.roomType.findUnique({
+      where: { id: dto.roomTypeId },
+    });
+    if (!type) throw new BadRequestException("Room type not found");
+
+    const existing = await this.prisma.room.findUnique({
+      where: { roomNumber: dto.roomNumber },
+    });
+    if (existing) throw new ConflictException("Room number already exists");
+
+    const created = await this.prisma.room.create({
+      data: {
+        roomNumber: dto.roomNumber,
+        floor: dto.floor,
+        roomTypeId: dto.roomTypeId,
+      },
+    });
+    this.audit.record({
+      actor,
+      action: "created",
+      entity: "room",
+      entityId: created.id,
+      after: created,
+    });
+    return created;
+  }
+
+  async deleteRoom(id: string, actor: AuditActor) {
+    const room = await this.prisma.room.findUnique({
+      where: { id },
+      include: { _count: { select: { bookings: true } } },
+    });
+    if (!room) throw new NotFoundException("Room not found");
+    if (room._count.bookings > 0) {
+      throw new ConflictException("Cannot delete a room that has bookings");
+    }
+    await this.prisma.room.delete({ where: { id } });
+    const { _count, ...snapshot } = room;
+    this.audit.record({
+      actor,
+      action: "deleted",
+      entity: "room",
+      entityId: id,
+      before: snapshot,
+    });
+    return { id, deleted: true };
   }
 
   async createRoomType(dto: CreateRoomTypeDto, actor: AuditActor) {
