@@ -17,6 +17,10 @@ import { formatTHB } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
 import { useRoomType, type RoomTypeWithAvailability } from "@/lib/hooks/use-rooms";
 import { useCreateBooking } from "@/lib/hooks/use-bookings";
+import { usePricingQuote } from "@/lib/hooks/use-pricing";
+import { PricePreview } from "@/components/price-preview";
+import { useRoomReviews } from "@/lib/hooks/use-reviews";
+import { StarRating } from "@/components/star-rating";
 import type { PublicUser } from "@repo/types";
 
 function makeSchema(maxAdults: number, maxChildren: number) {
@@ -62,6 +66,11 @@ function BookingPanel({
   const router = useRouter();
   const createBooking = useCreateBooking();
   const [err, setErr] = useState<string | null>(null);
+  const [drift, setDrift] = useState<{
+    bookingId: string;
+    was: string;
+    now: string;
+  } | null>(null);
 
   const schema = useMemo(
     () => makeSchema(room.maxAdults, room.maxChildren),
@@ -71,6 +80,7 @@ function BookingPanel({
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -87,14 +97,31 @@ function BookingPanel({
     },
   });
 
+  const checkIn = watch("checkIn");
+  const checkOut = watch("checkOut");
+  const quote = usePricingQuote(room.id, checkIn, checkOut);
+
   const onSubmit = async (v: FormValues) => {
     setErr(null);
+    setDrift(null);
     try {
+      const previewSubtotal = quote.data?.roomSubtotal;
       const booking = await createBooking.mutateAsync({
         roomTypeId: room.id,
         ...v,
       });
-      router.push(`/bookings/${booking.id}`); // ไปหน้าสรุป + จ่าย (W3)
+      if (
+        previewSubtotal != null &&
+        Number(previewSubtotal) !== Number(booking.roomSubtotal)
+      ) {
+        setDrift({
+          bookingId: booking.id,
+          was: previewSubtotal,
+          now: booking.roomSubtotal,
+        });
+        return;
+      }
+      router.push(`/bookings/${booking.id}`);
     } catch (e) {
       const msg =
         (e as AxiosError<{ message?: string }>)?.response?.data?.message ??
@@ -194,17 +221,97 @@ function BookingPanel({
         <Input id="specialRequest" {...register("specialRequest")} />
       </div>
 
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={createBooking.isPending}
-      >
-        {createBooking.isPending ? "Reserving…" : "Reserve"}
-      </Button>
-      <p className="text-center text-xs text-faint">
-        Taxes &amp; total are confirmed on the next step.
-      </p>
+      {quote.data ? (
+        <PricePreview quote={quote.data} />
+      ) : quote.isFetching ? (
+        <p className="text-center text-xs text-faint">Calculating price…</p>
+      ) : (
+        <p className="text-center text-xs text-faint">
+          Pick your dates to see the price.
+        </p>
+      )}
+
+      {drift ? (
+        <div className="space-y-3 rounded-lg border border-brand/40 bg-brand/10 p-3">
+          <p className="text-sm text-fg">
+            The price changed while you were booking — room subtotal went from{" "}
+            <span className="text-faint line-through">{formatTHB(drift.was)}</span>{" "}
+            to{" "}
+            <span className="font-semibold text-brand-light">
+              {formatTHB(drift.now)}
+            </span>
+            . Your room is held at the current price — review the full total
+            before you pay.
+          </p>
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => router.push(`/bookings/${drift.bookingId}`)}
+          >
+            Review & pay
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={createBooking.isPending}
+        >
+          {createBooking.isPending ? "Reserving…" : "Reserve"}
+        </Button>
+      )}
     </form>
+  );
+}
+
+function RoomReviews({ roomTypeId }: { roomTypeId: string }) {
+  const { data, isLoading } = useRoomReviews(roomTypeId);
+
+  if (isLoading) return null;
+
+  return (
+    <div className="mt-8">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="font-display text-lg font-semibold">Guest reviews</h2>
+        {data && data.count > 0 && (
+          <>
+            <StarRating value={Math.round(data.average ?? 0)} readOnly size="sm" />
+            <span className="text-sm text-dim">
+              {(data.average ?? 0).toFixed(1)} · {data.count} review
+              {data.count > 1 ? "s" : ""}
+            </span>
+          </>
+        )}
+      </div>
+
+      {!data || data.count === 0 ? (
+        <p className="text-sm text-dim">No reviews yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {data.items.map((r) => (
+            <li
+              key={r.id}
+              className="rounded-xl border border-border bg-surface p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <StarRating value={r.rating} readOnly size="sm" />
+                  <span className="text-sm font-semibold text-fg">
+                    {r.booker.firstName}
+                  </span>
+                </div>
+                <span className="text-xs text-faint">
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+              {r.comment && (
+                <p className="mt-2 text-sm text-muted">{r.comment}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -260,6 +367,7 @@ function RoomDetailContent() {
             </ul>
           </div>
         )}
+        <RoomReviews roomTypeId={room.id} />
       </div>
 
       <div className="h-fit rounded-2xl border border-border bg-surface p-6 lg:sticky lg:top-6">
