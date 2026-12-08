@@ -71,6 +71,11 @@ export class BookingsService {
       where: { id: dto.roomTypeId },
     });
     if (!roomType) throw new NotFoundException("Room type not found");
+    if (roomType.archivedAt) {
+      throw new BadRequestException(
+        "This room type is no longer available for booking",
+      );
+    }
 
     const adults = dto.adults;
     const children = dto.children ?? 0;
