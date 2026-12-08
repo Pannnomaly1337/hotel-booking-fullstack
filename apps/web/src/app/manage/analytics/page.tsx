@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAnalytics } from "@/lib/hooks/use-analytics";
+import { useAnalytics, useOperations } from "@/lib/hooks/use-analytics";
 import { cn, formatTHB, apiErrorMessage } from "@/lib/utils";
 import { Card, CardBody } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ export default function AnalyticsPage() {
   const [cTo, setCTo] = useState("");
 
   const q = useAnalytics(range.from, range.to);
+  const ops = useOperations();
 
   const applyCustom = () => {
     if (!cFrom || !cTo) return;
@@ -41,6 +42,94 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
+      {ops.data && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-fg">
+              Operations
+            </h2>
+            <p className="text-xs text-faint">
+              as of {new Date(ops.data.asOf).toLocaleString()}
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Tile
+              label="Available rooms"
+              value={`${ops.data.rooms.available}/${ops.data.rooms.total}`}
+              sub="free now"
+            />
+            <Tile
+              label="Arrivals today"
+              value={String(ops.data.today.arrivals)}
+              sub="check-ins"
+            />
+            <Tile
+              label="Departures today"
+              value={String(ops.data.today.departures)}
+              sub="check-outs"
+            />
+            <Tile
+              label="Pending holds"
+              value={String(ops.data.pendingHolds)}
+              sub="awaiting payment"
+            />
+            <Tile
+              label="Active staff"
+              value={String(ops.data.activeStaff)}
+              sub="enabled accounts"
+            />
+            <Tile
+              label="Avg rating"
+              value={
+                ops.data.rating.average !== null
+                  ? `${ops.data.rating.average}★`
+                  : "—"
+              }
+              sub={`${ops.data.rating.count} reviews`}
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardBody>
+                <p className="text-sm text-dim">Bookings this month</p>
+                <div className="mt-1 flex items-baseline gap-3">
+                  <p className="font-display text-2xl font-bold text-fg">
+                    {ops.data.bookingsMoM.thisMonth}
+                  </p>
+                  <ChangeBadge pct={ops.data.bookingsMoM.changePct} />
+                </div>
+                <p className="mt-1 text-xs text-faint">
+                  vs {ops.data.bookingsMoM.lastMonth} last month
+                </p>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardBody className="space-y-3">
+                <p className="text-sm text-dim">Top room types</p>
+                {ops.data.topRoomTypes.length === 0 ? (
+                  <p className="text-sm text-dim">No bookings yet.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {ops.data.topRoomTypes.map((t) => (
+                      <li
+                        key={t.roomTypeId}
+                        className="flex items-center justify-between text-sm"
+                      >
+                        <span className="text-fg">{t.name}</span>
+                        <span className="text-muted">{t.bookings} bookings</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardBody>
+            </Card>
+          </div>
+        </section>
+      )}
+
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-lg font-semibold text-fg">
@@ -177,6 +266,21 @@ export default function AnalyticsPage() {
         </>
       )}
     </div>
+  );
+}
+
+function ChangeBadge({ pct }: { pct: number | null }) {
+  if (pct === null) return <span className="text-xs text-faint">—</span>;
+  const up = pct >= 0;
+  return (
+    <span
+      className={cn(
+        "text-xs font-semibold",
+        up ? "text-success" : "text-danger",
+      )}
+    >
+      {up ? "▲" : "▼"} {Math.abs(pct)}%
+    </span>
   );
 }
 

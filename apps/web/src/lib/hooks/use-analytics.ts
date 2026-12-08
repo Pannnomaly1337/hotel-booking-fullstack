@@ -48,3 +48,26 @@ export function useAnalytics(from?: string, to?: string) {
     },
   });
 }
+
+export interface AnalyticsOperations {
+  asOf: string;
+  today: { arrivals: number; departures: number };
+  pendingHolds: number;
+  rooms: { total: number; available: number };
+  activeStaff: number;
+  rating: { average: number | null; count: number };
+  bookingsMoM: { thisMonth: number; lastMonth: number; changePct: number | null };
+  topRoomTypes: { roomTypeId: string; name: string; bookings: number }[];
+}
+
+export function useOperations() {
+  return useQuery({
+    queryKey: ["analytics", "operations"],
+    queryFn: async () => {
+      const { data } = await api.get<ApiResponse<AnalyticsOperations>>(
+        "/analytics/operations",
+      );
+      return data.data!;
+    },
+  });
+}
