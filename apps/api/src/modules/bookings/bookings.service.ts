@@ -71,11 +71,6 @@ export class BookingsService {
       where: { id: dto.roomTypeId },
     });
     if (!roomType) throw new NotFoundException("Room type not found");
-    if (roomType.archivedAt) {
-      throw new BadRequestException(
-        "This room type is no longer available for booking",
-      );
-    }
 
     const adults = dto.adults;
     const children = dto.children ?? 0;
@@ -226,15 +221,37 @@ export class BookingsService {
     return booking;
   }
 
-  async findMine(user: AuthUser) {
-    return this.prisma.booking.findMany({
-      where: { bookerId: user.id },
-      orderBy: { createdAt: "desc" },
-      include: { roomType: { select: { name: true, slug: true } } },
-    });
+  async findMine(
+    user: AuthUser,
+    pagination: { page?: number; pageSize?: number } = {},
+  ) {
+    const page = pagination.page ?? 1;
+    const pageSize = pagination.pageSize ?? 10;
+    const where = { bookerId: user.id };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.booking.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        include: { roomType: { select: { name: true, slug: true } } },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.booking.count({ where }),
+    ]);
+
+    return { items, total, page, pageSize };
   }
 
-  async findAll(filters: { status?: BookingStatus }) {
+  async findAll(filters: {
+    status?: BookingStatus;
+    page?: number;
+    pageSize?: number;
+  }) {
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? 20;
+    const where = { status: filters.status };
+
     const orderBy =
       filters.status === BookingStatus.confirmed
         ? [{ checkIn: "asc" as const }, { createdAt: "asc" as const }]
@@ -242,11 +259,18 @@ export class BookingsService {
           ? [{ checkOut: "asc" as const }, { createdAt: "asc" as const }]
           : { updatedAt: "desc" as const };
 
-    return this.prisma.booking.findMany({
-      where: { status: filters.status },
-      orderBy,
-      include: { roomType: { select: { name: true, slug: true } } },
-    });
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.booking.findMany({
+        where,
+        orderBy,
+        include: { roomType: { select: { name: true, slug: true } } },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.booking.count({ where }),
+    ]);
+
+    return { items, total, page, pageSize };
   }
 
   async findOne(id: string, user: AuthUser) {

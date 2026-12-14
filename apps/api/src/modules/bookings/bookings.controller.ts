@@ -18,6 +18,7 @@ import { BookingsService } from "./bookings.service";
 import { CreateBookingDto } from "./dto/create-booking.dto";
 import { CheckInDto } from "./dto/check-in.dto";
 import { FindBookingsDto } from "./dto/find-bookings.dto";
+import { PaginationQueryDto } from "./dto/pagination-query.dto";
 
 @Controller("bookings")
 export class BookingsController {
@@ -45,8 +46,8 @@ export class BookingsController {
   }
 
   @Get()
-  async mine(@CurrentUser() user: AuthUser) {
-    const data = await this.bookings.findMine(user);
+  async mine(@CurrentUser() user: AuthUser, @Query() q: PaginationQueryDto) {
+    const data = await this.bookings.findMine(user, q);
     return { success: true, data };
   }
 
