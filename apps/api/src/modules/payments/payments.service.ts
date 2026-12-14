@@ -226,6 +226,42 @@ export class PaymentsService {
     });
   }
 
+  async reconcile(bookingId: string, user: AuthUser) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+    });
+    if (!booking) throw new NotFoundException("Booking not found");
+    assertCanAccess(booking.bookerId, user, [...STAFF_ROLES]);
+
+    if (booking.status !== "pending") {
+      return { status: booking.status, reconciled: false };
+    }
+
+    const payment = await this.prisma.payment.findUnique({
+      where: { bookingId },
+    });
+    if (!payment?.providerIntentId) {
+      return { status: booking.status, reconciled: false };
+    }
+
+    const intent = await this.stripe.paymentIntents.retrieve(
+      payment.providerIntentId,
+    );
+    if (intent.status !== "succeeded") {
+      return { status: booking.status, reconciled: false };
+    }
+
+    this.logger.warn(
+      `Reconcile: intent ${intent.id} succeeded but booking ${bookingId} still pending — confirming via fallback`,
+    );
+    await this.markPaid(intent);
+
+    const updated = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+    });
+    return { status: updated?.status ?? "confirmed", reconciled: true };
+  }
+
   async handleCancellationPayment(
     bookingId: string,
     checkIn: Date,

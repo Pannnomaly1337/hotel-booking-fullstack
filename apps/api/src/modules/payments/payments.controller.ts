@@ -3,6 +3,7 @@ import {
   Controller,
   Headers,
   HttpCode,
+  Param,
   Post,
   RawBodyRequest,
   Req,
@@ -26,6 +27,15 @@ export class PaymentsController {
     @CurrentUser() user: AuthUser,
   ) {
     const data = await this.payments.createIntent(dto.bookingId, user);
+    return { success: true, data };
+  }
+
+  @Post(":bookingId/reconcile")
+  async reconcile(
+    @Param("bookingId") bookingId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const data = await this.payments.reconcile(bookingId, user);
     return { success: true, data };
   }
 
