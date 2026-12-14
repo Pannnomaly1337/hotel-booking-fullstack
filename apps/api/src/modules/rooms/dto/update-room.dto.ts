@@ -1,10 +1,15 @@
-import { IsIn, IsOptional } from "class-validator";
-import { PartialType } from "@nestjs/mapped-types";
-import { RoomStatus } from "@repo/types";
-import { CreateRoomDto } from "./create-room.dto";
+import { IsInt, IsOptional, Max, Min } from "class-validator";
 
-export class UpdateRoomDto extends PartialType(CreateRoomDto) {
+export class UpdateRoomDto {
   @IsOptional()
-  @IsIn(["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"])
-  status?: RoomStatus;
+  @IsInt()
+  @Min(1)
+  @Max(9999)
+  roomNumber?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(200)
+  floor?: number;
 }

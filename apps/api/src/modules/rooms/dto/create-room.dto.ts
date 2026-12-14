@@ -1,55 +1,16 @@
-import {
-  IsIn,
-  IsInt,
-  IsNumber,
-  IsOptional,
-  IsPositive,
-  IsString,
-  MaxLength,
-} from "class-validator";
-import { RoomType } from "@repo/types";
+import { IsInt, IsString, Max, Min } from "class-validator";
 
 export class CreateRoomDto {
   @IsInt()
-  @IsPositive()
+  @Min(1)
+  @Max(9999)
   roomNumber!: number;
 
-  @IsIn(["Single", "Double", "Twin"])
-  type!: RoomType;
-
   @IsInt()
-  @IsPositive()
+  @Min(0)
+  @Max(200)
   floor!: number;
 
-  @IsNumber()
-  @IsPositive()
-  roomRate!: number;
-
   @IsString()
-  @MaxLength(500)
-  imagelink!: string;
-
-  @IsString()
-  @MaxLength(100)
-  size!: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  notes?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  additional1?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  additional2?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  additional3?: string;
+  roomTypeId!: string;
 }

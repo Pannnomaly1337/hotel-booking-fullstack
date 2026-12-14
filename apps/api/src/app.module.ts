@@ -2,14 +2,22 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
+import { ScheduleModule } from "@nestjs/schedule";
 
 import { validateEnv } from "./config/env.validation";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { UsersModule } from "./modules/users/users.module";
 import { RoomsModule } from "./modules/rooms/rooms.module";
+import { RedisModule } from "./redis/redis.module";
 import { BookingsModule } from "./modules/bookings/bookings.module";
-import { ContactsModule } from "./modules/contacts/contacts.module";
+import { PaymentsModule } from "./modules/payments/payments.module";
+import { PricingModule } from "./modules/pricing/pricing.module";
+import { AuditModule } from "./modules/audit/audit.module";
+import { ReviewsModule } from "./modules/reviews/reviews.module";
+import { MailModule } from "./modules/mail/mail.module";
+import { SettingsModule } from "./modules/settings/settings.module";
+import { AnalyticsModule } from "./modules/analytics/analytics.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
@@ -20,22 +28,26 @@ import { HealthController } from "./health.controller";
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
-      // Local dev: read the repo-root .env (cwd is apps/api under turbo).
-      // On Render/Docker the env is injected directly, so a missing file is fine.
       envFilePath: ["apps/api/.env", ".env", "../../.env"],
     }),
-    // Global rate limit: 100 requests / 15 min (matches the original).
     ThrottlerModule.forRoot([{ ttl: 15 * 60 * 1000, limit: 100 }]),
+    ScheduleModule.forRoot(),
     PrismaModule,
+    RedisModule,
     AuthModule,
     UsersModule,
     RoomsModule,
     BookingsModule,
-    ContactsModule,
+    PaymentsModule,
+    PricingModule,
+    AuditModule,
+    ReviewsModule,
+    MailModule,
+    SettingsModule,
+    AnalyticsModule,
   ],
   controllers: [HealthController],
   providers: [
-    // Order matters: throttle → authenticate → authorize.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

@@ -1,48 +1,63 @@
 import {
   IsDateString,
   IsEmail,
+  IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
-  MinLength,
+  Min,
 } from "class-validator";
 
-/**
- * Booking creation input. Note there is NO `userId` and NO `pricing` —
- * userId comes from the authenticated token, and roomRate / nights /
- * totalAmount are computed server-side from the room. This closes the
- * IDOR hole where anyone could book as any user and set their own price.
- */
 export class CreateBookingDto {
   @IsString()
-  roomId!: string;
+  roomTypeId!: string;
 
   @IsDateString()
-  checkInDate!: string;
+  checkIn!: string; // YYYY-MM-DD
 
   @IsDateString()
-  checkOutDate!: string;
+  checkOut!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  adults!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  children?: number;
+
+  // ผู้เข้าพัก (อาจไม่ใช่คนจอง) — PII
+  @IsString()
+  @MaxLength(100)
+  guestFirstName!: string;
 
   @IsString()
-  @MinLength(1)
   @MaxLength(100)
-  firstname!: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  lastname!: string;
+  guestLastName!: string;
 
   @IsEmail()
-  email!: string;
+  guestEmail!: string;
 
   @IsString()
-  @MinLength(1)
-  @MaxLength(30)
-  phone!: string;
+  @MaxLength(20)
+  guestPhone!: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(1000)
+  @MaxLength(2)
+  guestCountry?: string; // "TH"
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
   specialRequest?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  estimatedArrival?: string;
 }
