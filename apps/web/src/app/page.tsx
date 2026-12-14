@@ -4,18 +4,13 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SearchCard } from "@/components/search-card";
 import { CtaBanner } from "@/components/cta-banner";
+import { FeaturedRooms } from "@/components/featured-rooms";
 
 const amenities = [
   { icon: Wine, title: "Rooftop bar", desc: "Cocktails over the skyline, every evening." },
   { icon: Waves, title: "Pool & terrace", desc: "A quiet pool and sun loungers." },
   { icon: Coffee, title: "Breakfast all day", desc: "Coffee, tea and snacks, any hour." },
   { icon: KeyRound, title: "Keycard access", desc: "Secure electronic entry throughout." },
-];
-
-const featured = [
-  { name: "Garden Single", meta: "Single · 24 sqm · Garden view", price: "฿1,200" },
-  { name: "Deluxe Double", meta: "Double · 32 sqm · City view", price: "฿2,000" },
-  { name: "Twin Suite", meta: "Twin · 36 sqm · Pool view", price: "฿2,400" },
 ];
 
 export default function HomePage() {
@@ -130,29 +125,7 @@ export default function HomePage() {
               View all →
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((r) => (
-              <Link
-                key={r.name}
-                href="/rooms"
-                className="block overflow-hidden rounded-2xl border border-border bg-surface"
-              >
-                <div className="h-52 bg-[#241a3a]" />
-                <div className="p-6">
-                  <h3 className="mb-1.5 font-display text-lg font-semibold">
-                    {r.name}
-                  </h3>
-                  <p className="mb-4 text-sm text-dim">{r.meta}</p>
-                  <div>
-                    <span className="font-display text-xl font-semibold text-brand-light">
-                      {r.price}
-                    </span>
-                    <span className="text-sm text-faint"> / night</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <FeaturedRooms />
         </section>
 
         {/* CTA */}
