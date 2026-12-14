@@ -298,7 +298,10 @@ export class BookingsService {
       throw new ConflictException("Cannot cancel on or after the check-in date");
     }
 
-    const refund = await this.payments.handleCancellationPayment(booking.id);
+    const refund = await this.payments.handleCancellationPayment(
+      booking.id,
+      booking.checkIn,
+    );
     const cancelled = await this.prisma.booking.update({
       where: { id },
       data: { status: "cancelled" },

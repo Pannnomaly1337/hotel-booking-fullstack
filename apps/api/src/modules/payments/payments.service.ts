@@ -15,6 +15,42 @@ import { bookingConfirmedEmail } from "../mail/mail.templates";
 
 const STAFF_ROLES = ["frontdesk", "manager", "admin"] as const;
 
+const REFUND_TIERS = [
+  { minDaysBefore: 7, percent: 100 },
+  { minDaysBefore: 3, percent: 50 },
+  { minDaysBefore: 0, percent: 0 },
+] as const;
+
+function startOfDay(d: Date) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function refundPercentForCheckIn(checkIn: Date): number {
+  const days = Math.round(
+    (startOfDay(checkIn).getTime() - startOfDay(new Date()).getTime()) /
+      86_400_000,
+  );
+  for (const tier of REFUND_TIERS) {
+    if (days >= tier.minDaysBefore) return tier.percent;
+  }
+  return 0;
+}
+
+export type RefundOutcome =
+  | "refunded"
+  | "partially_refunded"
+  | "forfeited"
+  | "cancelled"
+  | "none";
+
+export interface RefundResult {
+  outcome: RefundOutcome;
+  refundedAmount: number;
+  refundPercent: number;
+}
+
 @Injectable()
 export class PaymentsService {
   private readonly stripe: Stripe;
@@ -173,21 +209,43 @@ export class PaymentsService {
 
   async handleCancellationPayment(
     bookingId: string,
-  ): Promise<"refunded" | "cancelled" | "none"> {
+    checkIn: Date,
+  ): Promise<RefundResult> {
+    const none: RefundResult = {
+      outcome: "none",
+      refundedAmount: 0,
+      refundPercent: 0,
+    };
+
     const payment = await this.prisma.payment.findUnique({
       where: { bookingId },
     });
-    if (!payment || !payment.providerIntentId) return "none";
+    if (!payment || !payment.providerIntentId) return none;
 
     if (payment.status === "paid") {
+      const percent = refundPercentForCheckIn(checkIn);
+      if (percent <= 0) {
+        return { outcome: "forfeited", refundedAmount: 0, refundPercent: 0 };
+      }
+
+      const amountBaht = Number(payment.amount);
+      const refundSatang = Math.round(amountBaht * percent);
       await this.stripe.refunds.create({
         payment_intent: payment.providerIntentId,
+        amount: refundSatang,
       });
+
+      const fullRefund = percent >= 100;
       await this.prisma.payment.update({
         where: { bookingId },
-        data: { status: "refunded" },
+        data: { status: fullRefund ? "refunded" : "partially_refunded" },
       });
-      return "refunded";
+
+      return {
+        outcome: fullRefund ? "refunded" : "partially_refunded",
+        refundedAmount: refundSatang / 100,
+        refundPercent: percent,
+      };
     }
 
     if (payment.status === "pending") {
@@ -199,9 +257,9 @@ export class PaymentsService {
         where: { bookingId },
         data: { status: "failed" },
       });
-      return "cancelled";
+      return { outcome: "cancelled", refundedAmount: 0, refundPercent: 0 };
     }
 
-    return "none";
+    return none;
   }
 }
