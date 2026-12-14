@@ -8,7 +8,7 @@ import { Prisma, RoomType, BookingStatus } from "@prisma/client";
 import { randomBytes } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RoomsService } from "../rooms/rooms.service";
-import { PaymentsService } from "../payments/payments.service";
+import { PaymentsService, previewRefund } from "../payments/payments.service";
 import { PricingService } from "../pricing/pricing.service";
 import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
@@ -280,7 +280,21 @@ export class BookingsService {
     });
     if (!booking) throw new NotFoundException("Booking not found");
     assertCanAccess(booking.bookerId, user, [...STAFF_ROLES]);
-    return booking;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const cancellable =
+      (booking.status === "pending" || booking.status === "confirmed") &&
+      booking.checkIn > today;
+    const cancellationRefund = cancellable
+      ? previewRefund(
+          booking.status,
+          Number(booking.totalAmount),
+          booking.checkIn,
+        )
+      : null;
+
+    return { ...booking, cancellationRefund };
   }
 
   async cancel(id: string, user: AuthUser, actor: AuditActor) {

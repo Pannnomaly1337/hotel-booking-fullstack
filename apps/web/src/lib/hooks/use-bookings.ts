@@ -21,8 +21,20 @@ export interface CreateBookingInput {
   specialRequest?: string;
 }
 
+export type RefundPreview = {
+  outcome:
+    | "refunded"
+    | "partially_refunded"
+    | "forfeited"
+    | "cancelled"
+    | "none";
+  refundedAmount: number;
+  refundPercent: number;
+};
+
 export type BookingWithRoomType = Booking & {
   roomType?: { name: string; slug: string };
+  cancellationRefund?: RefundPreview | null;
 };
 
 export function useCreateBooking() {

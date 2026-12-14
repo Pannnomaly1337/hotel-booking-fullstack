@@ -18,6 +18,7 @@ import {
   useResendConfirmation,
   type BookingWithRoomType,
   type CancelResult,
+  type RefundPreview,
 } from "@/lib/hooks/use-bookings";
 import { StarRating } from "@/components/star-rating";
 import {
@@ -104,11 +105,31 @@ function refundNote(r: NonNullable<CancelResult["refund"]>): string {
   }
 }
 
+function cancelPolicyNote(r?: RefundPreview | null): string {
+  if (!r) {
+    return "Refund policy: 100% if cancelled 7+ days before check-in · 50% within 3–6 days · no refund within 2 days.";
+  }
+  switch (r.outcome) {
+    case "refunded":
+      return `You're 7+ days before check-in — cancel now for a full refund of ${formatTHB(r.refundedAmount)}.`;
+    case "partially_refunded":
+      return `You're within 3–6 days of check-in — cancel now for a ${formatTHB(r.refundedAmount)} refund (${r.refundPercent}%).`;
+    case "forfeited":
+      return "You're within 2 days of check-in — cancelling now is non-refundable.";
+    case "cancelled":
+      return "This booking isn't paid yet — cancelling just releases the hold, no charge.";
+    default:
+      return "Refund policy: 100% if cancelled 7+ days before check-in · 50% within 3–6 days · no refund within 2 days.";
+  }
+}
+
 function CancelBlock({
   id,
+  refundPreview,
   onCancelled,
 }: {
   id: string;
+  refundPreview?: RefundPreview | null;
   onCancelled: (refund: CancelResult["refund"]) => void;
 }) {
   const cancel = useCancelBooking();
@@ -135,10 +156,7 @@ function CancelBlock({
         </Button>
       ) : (
         <div className="space-y-3">
-          <p className="text-xs text-faint">
-            Refund policy: 100% if cancelled 7+ days before check-in · 50% within
-            3–6 days · no refund within 2 days.
-          </p>
+          <p className="text-xs text-faint">{cancelPolicyNote(refundPreview)}</p>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted">Cancel this booking?</span>
             <Button
@@ -459,7 +477,11 @@ export default function BookingDetailPage() {
 
             {(effectiveStatus(b.status, b.expiresAt) === "pending" ||
               b.status === "confirmed") && (
-              <CancelBlock id={b.id} onCancelled={setCancelInfo} />
+              <CancelBlock
+                id={b.id}
+                refundPreview={b.cancellationRefund}
+                onCancelled={setCancelInfo}
+              />
             )}
 
             <Link href="/bookings" className="mt-6 inline-block text-sm text-brand">
