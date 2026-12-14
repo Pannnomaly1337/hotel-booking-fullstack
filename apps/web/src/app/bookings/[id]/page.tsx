@@ -17,6 +17,7 @@ import {
   useCreatePaymentIntent,
   useResendConfirmation,
   type BookingWithRoomType,
+  type CancelResult,
 } from "@/lib/hooks/use-bookings";
 import { StarRating } from "@/components/star-rating";
 import {
@@ -88,7 +89,28 @@ function PaymentSection({
   );
 }
 
-function CancelBlock({ id }: { id: string }) {
+function refundNote(r: NonNullable<CancelResult["refund"]>): string {
+  switch (r.outcome) {
+    case "refunded":
+      return `Cancelled · ${formatTHB(r.refundedAmount)} refunded in full.`;
+    case "partially_refunded":
+      return `Cancelled · ${formatTHB(r.refundedAmount)} refunded (${r.refundPercent}%).`;
+    case "forfeited":
+      return "Cancelled · no refund (within the non-refundable window).";
+    case "cancelled":
+      return "Cancelled · your held payment was released.";
+    default:
+      return "Cancelled.";
+  }
+}
+
+function CancelBlock({
+  id,
+  onCancelled,
+}: {
+  id: string;
+  onCancelled: (refund: CancelResult["refund"]) => void;
+}) {
   const cancel = useCancelBooking();
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -96,7 +118,8 @@ function CancelBlock({ id }: { id: string }) {
   const doCancel = async () => {
     setErr(null);
     try {
-      await cancel.mutateAsync(id);
+      const res = await cancel.mutateAsync(id);
+      onCancelled(res.refund);
     } catch (e) {
       setErr(errMsg(e, "Could not cancel"));
       setConfirm(false);
@@ -111,19 +134,25 @@ function CancelBlock({ id }: { id: string }) {
           Cancel booking
         </Button>
       ) : (
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted">Cancel this booking?</span>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={doCancel}
-            disabled={cancel.isPending}
-          >
-            {cancel.isPending ? "Cancelling…" : "Yes, cancel"}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
-            Keep it
-          </Button>
+        <div className="space-y-3">
+          <p className="text-xs text-faint">
+            Refund policy: 100% if cancelled 7+ days before check-in · 50% within
+            3–6 days · no refund within 2 days.
+          </p>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted">Cancel this booking?</span>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={doCancel}
+              disabled={cancel.isPending}
+            >
+              {cancel.isPending ? "Cancelling…" : "Yes, cancel"}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+              Keep it
+            </Button>
+          </div>
         </div>
       )}
     </div>
@@ -323,6 +352,7 @@ export default function BookingDetailPage() {
   const { user, authLoading } = useAuth();
   const { data: b, isLoading, isError, refetch } = useBooking(id);
   const [justPaid, setJustPaid] = useState(false);
+  const [cancelInfo, setCancelInfo] = useState<CancelResult["refund"]>(undefined);
 
   useEffect(() => {
     if (!justPaid || b?.status === "confirmed") return;
@@ -421,8 +451,16 @@ export default function BookingDetailPage() {
 
             {b.status === "checked_out" && <ReviewSection bookingId={b.id} />}
 
+            {b.status === "cancelled" && cancelInfo && (
+              <div className="mt-6 rounded-2xl border border-border bg-surface p-6 text-sm text-fg">
+                {refundNote(cancelInfo)}
+              </div>
+            )}
+
             {(effectiveStatus(b.status, b.expiresAt) === "pending" ||
-              b.status === "confirmed") && <CancelBlock id={b.id} />}
+              b.status === "confirmed") && (
+              <CancelBlock id={b.id} onCancelled={setCancelInfo} />
+            )}
 
             <Link href="/bookings" className="mt-6 inline-block text-sm text-brand">
               ← All my bookings

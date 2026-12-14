@@ -88,11 +88,26 @@ export function useResendConfirmation() {
   });
 }
 
+export type RefundOutcome =
+  | "refunded"
+  | "partially_refunded"
+  | "forfeited"
+  | "cancelled"
+  | "none";
+
+export interface CancelResult extends Booking {
+  refund?: {
+    outcome: RefundOutcome;
+    refundedAmount: number;
+    refundPercent: number;
+  };
+}
+
 export function useCancelBooking() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { data } = await api.post<ApiResponse<Booking>>(
+      const { data } = await api.post<ApiResponse<CancelResult>>(
         `/bookings/${id}/cancel`,
         {},
       );
