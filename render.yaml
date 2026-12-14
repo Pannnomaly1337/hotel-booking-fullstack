@@ -1,7 +1,8 @@
-# Render Blueprint for the NestJS API (Docker runtime).
+# Render Blueprint for the NestJS API (Docker runtime) + a managed Key Value (Redis).
 # Deploy: Render dashboard → New → Blueprint → point at this repo.
-# DATABASE_URL / DIRECT_URL / CORS_ORIGINS are set manually (sync:false)
-# after you create the Neon DB and know the Vercel URL.
+# All `sync:false` vars are set manually in the dashboard after you have the real
+# values (Neon DB, Vercel URL, Stripe keys, Stripe prod webhook secret, Resend key).
+# The full checklist lives in docs/DEPLOYMENT.md §2.
 
 services:
   - type: web
@@ -18,9 +19,13 @@ services:
       - key: PORT
         value: "3000"
       - key: JWT_SECRET
-        generateValue: true # Render generates a strong secret
-      - key: JWT_EXPIRES_IN
-        value: "1h"
+        generateValue: true # Render generates a strong secret (≥32 chars)
+      - key: JWT_ACCESS_EXPIRES
+        value: "15m" # keep in step with the access-cookie maxAge in cookie.util.ts
+      - key: JWT_REFRESH_SECRET
+        generateValue: true # REQUIRED (≥32) — refresh tokens sign with a separate secret
+      - key: JWT_REFRESH_EXPIRES
+        value: "7d"
       - key: DATABASE_URL
         sync: false # ← Neon POOLED connection string (…-pooler…)
       - key: DIRECT_URL
@@ -29,7 +34,29 @@ services:
         sync: false # ← your Vercel URL, e.g. https://hotel-web.vercel.app
       - key: COOKIE_DOMAIN
         value: ""
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: hotel-redis
+          property: connectionString # internal URL, auto-wired (overbooking lock)
+      - key: STRIPE_SECRET_KEY
+        sync: false # ← sk_… — REQUIRED, API won't boot without it (env.validation)
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false # ← whsec_… from the Stripe PROD webhook endpoint (DEPLOYMENT.md §2b)
+      - key: RESEND_API_KEY
+        sync: false # ← re_… — booking emails (empty = emails silently skipped)
+      - key: MAIL_FROM
+        sync: false # ← e.g. "Aurelia <noreply@yourdomain>"; falls back to resend.dev
       - key: SEED_ADMIN_EMAIL
         sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
+
+  # Managed Redis (Render Key Value) for the overbooking distributed lock.
+  # noeviction = never drop a held lock key; TTLs are short so it self-cleans.
+  - type: keyvalue
+    name: hotel-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # internal connections only — no public access
