@@ -9,6 +9,7 @@ import {
   Req,
 } from "@nestjs/common";
 import { Request } from "express";
+import { SkipThrottle } from "@nestjs/throttler";
 import { Public } from "../../common/decorators/public.decorator";
 import {
   CurrentUser,
@@ -40,6 +41,7 @@ export class PaymentsController {
   }
 
   @Public()
+  @SkipThrottle()
   @HttpCode(200)
   @Post("webhook")
   async webhook(
