@@ -88,6 +88,22 @@ export function useMyBookings(page = 1, pageSize = 10) {
   });
 }
 
+export function useReconcileBooking() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await api.post<
+        ApiResponse<{ status: string; reconciled: boolean }>
+      >(`/payments/${id}/reconcile`, {});
+      return data.data!;
+    },
+    onSuccess: (_res, id) => {
+      qc.invalidateQueries({ queryKey: ["booking", id] });
+      qc.invalidateQueries({ queryKey: ["my-bookings"] });
+    },
+  });
+}
+
 export function useResendConfirmation() {
   return useMutation({
     mutationFn: async (id: string) => {

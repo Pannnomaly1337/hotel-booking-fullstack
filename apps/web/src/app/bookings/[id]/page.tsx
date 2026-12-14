@@ -15,6 +15,7 @@ import {
   useBooking,
   useCancelBooking,
   useCreatePaymentIntent,
+  useReconcileBooking,
   useResendConfirmation,
   type BookingWithRoomType,
   type CancelResult,
@@ -368,19 +369,27 @@ function ReviewSection({ bookingId }: { bookingId: string }) {
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user, authLoading } = useAuth();
-  const { data: b, isLoading, isError, refetch } = useBooking(id);
+  const { data: b, isLoading, isError } = useBooking(id);
+  const { mutate: reconcile } = useReconcileBooking();
   const [justPaid, setJustPaid] = useState(false);
   const [cancelInfo, setCancelInfo] = useState<CancelResult["refund"]>(undefined);
 
   useEffect(() => {
+    if (b && effectiveStatus(b.status, b.expiresAt) === "pending") {
+      reconcile(id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b?.id]);
+
+  useEffect(() => {
     if (!justPaid || b?.status === "confirmed") return;
-    const iv = setInterval(() => refetch(), 2000);
+    const iv = setInterval(() => reconcile(id), 2500);
     const stop = setTimeout(() => clearInterval(iv), 20000);
     return () => {
       clearInterval(iv);
       clearTimeout(stop);
     };
-  }, [justPaid, b?.status, refetch]);
+  }, [justPaid, b?.status, reconcile, id]);
 
   return (
     <>
