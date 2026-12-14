@@ -19,7 +19,13 @@ export function BookingQueue({
   activeId: string | null;
 }) {
   const [status, setStatus] = useState("checked_in");
-  const { data, isLoading } = useAllBookings(status);
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useAllBookings(status, page);
+
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const pageSize = data?.pageSize ?? 20;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-5">
@@ -31,6 +37,7 @@ export function BookingQueue({
             key={f.value || "all"}
             onClick={() => {
               setStatus(f.value);
+              setPage(1);
               onSelect(null);
             }}
             className={cn(
@@ -46,12 +53,12 @@ export function BookingQueue({
       </div>
 
       {isLoading && <p className="text-sm text-dim">Loading…</p>}
-      {data && data.length === 0 && (
+      {!isLoading && items.length === 0 && (
         <p className="text-sm text-dim">No bookings in this view.</p>
       )}
 
       <div className="max-h-96 space-y-2 overflow-auto">
-        {data?.map((b) => (
+        {items.map((b) => (
           <button
             key={b.id}
             onClick={() => onSelect(b.id)}
@@ -76,6 +83,30 @@ export function BookingQueue({
           </button>
         ))}
       </div>
+
+      {total > 0 && (
+        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-dim">
+          <span>
+            {total} booking{total > 1 ? "s" : ""} · page {page}/{totalPages}
+          </span>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="rounded-lg border border-border px-3 py-1 font-medium text-fg transition-colors hover:border-brand/50 disabled:opacity-40"
+            >
+              Prev
+            </button>
+            <button
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              className="rounded-lg border border-border px-3 py-1 font-medium text-fg transition-colors hover:border-brand/50 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
