@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { ApiResponse, Booking } from "@repo/types";
 import { api } from "@/lib/api";
 
@@ -48,14 +53,26 @@ export function useBooking(id: string) {
   });
 }
 
-export function useMyBookings() {
+export interface PaginatedBookings {
+  items: BookingWithRoomType[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export function useMyBookings(page = 1, pageSize = 10) {
   return useQuery({
-    queryKey: ["my-bookings"],
+    queryKey: ["my-bookings", page, pageSize],
     queryFn: async () => {
-      const { data } =
-        await api.get<ApiResponse<BookingWithRoomType[]>>("/bookings");
-      return data.data ?? [];
+      const p = new URLSearchParams();
+      p.set("page", String(page));
+      p.set("pageSize", String(pageSize));
+      const { data } = await api.get<ApiResponse<PaginatedBookings>>(
+        `/bookings?${p.toString()}`,
+      );
+      return data.data ?? { items: [], total: 0, page, pageSize };
     },
+    placeholderData: keepPreviousData,
   });
 }
 

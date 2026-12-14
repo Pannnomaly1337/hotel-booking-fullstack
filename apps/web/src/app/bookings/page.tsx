@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
@@ -18,7 +18,13 @@ export default function MyBookingsPage() {
     if (!authLoading && !user) router.replace("/login");
   }, [authLoading, user, router]);
 
-  const { data, isLoading } = useMyBookings();
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useMyBookings(page);
+
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const pageSize = data?.pageSize ?? 10;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <>
@@ -30,7 +36,7 @@ export default function MyBookingsPage() {
           <p className="text-dim">Loading…</p>
         )}
 
-        {user && data && data.length === 0 && (
+        {user && !isLoading && items.length === 0 && (
           <p className="text-dim">
             No bookings yet.{" "}
             <Link href="/rooms" className="text-brand">
@@ -41,7 +47,7 @@ export default function MyBookingsPage() {
 
         <div className="space-y-4">
           {user &&
-            data?.map((b) => (
+            items.map((b) => (
               <Link
                 key={b.id}
                 href={`/bookings/${b.id}`}
@@ -68,6 +74,30 @@ export default function MyBookingsPage() {
               </Link>
             ))}
         </div>
+
+        {user && total > 0 && totalPages > 1 && (
+          <div className="mt-7 flex items-center justify-between gap-2 text-sm text-dim">
+            <span>
+              {total} booking{total > 1 ? "s" : ""} · page {page}/{totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="rounded-lg border border-border px-4 py-1.5 font-medium text-fg transition-colors hover:border-brand/50 disabled:opacity-40"
+              >
+                Prev
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="rounded-lg border border-border px-4 py-1.5 font-medium text-fg transition-colors hover:border-brand/50 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </main>
       <SiteFooter />
     </>
