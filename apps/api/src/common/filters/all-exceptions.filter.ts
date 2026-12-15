@@ -7,6 +7,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { Request, Response } from "express";
+import * as Sentry from "@sentry/nestjs";
 
 /**
  * Global error handler. Unlike the original Express handler, it NEVER
@@ -26,6 +27,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       exception instanceof HttpException
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      Sentry.captureException(exception);
+    }
 
     let message: string | string[] = "Internal Server Error";
     if (exception instanceof HttpException) {
