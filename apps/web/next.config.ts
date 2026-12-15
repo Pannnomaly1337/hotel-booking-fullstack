@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+const apiOrigin = process.env.API_ORIGIN ?? "http://localhost:3000";
+
 const nextConfig: NextConfig = {
   // Required for the Docker "standalone" image.
   output: "standalone",
@@ -10,6 +12,14 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@repo/types"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${apiOrigin}/api/v1/:path*`,
+      },
+    ];
   },
 };
 
