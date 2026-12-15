@@ -22,6 +22,7 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().optional().default(""),
   RESEND_API_KEY: z.string().default(""),
   MAIL_FROM: z.string().default("Aurelia <onboarding@resend.dev>"),
+  SENTRY_DSN: z.string().default(""),
 });
 
 export type Env = z.infer<typeof envSchema>;
