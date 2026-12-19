@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { SentryModule } from "@sentry/nestjs/setup";
+import { LoggerModule } from "nestjs-pino";
 import { ConfigModule } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
@@ -31,6 +32,26 @@ import { HealthController } from "./health.controller";
       isGlobal: true,
       validate: validateEnv,
       envFilePath: ["apps/api/.env", ".env", "../../.env"],
+    }),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: process.env.NODE_ENV === "production" ? "info" : "debug",
+        transport:
+          process.env.NODE_ENV !== "production"
+            ? { target: "pino-pretty", options: { singleLine: true } }
+            : undefined,
+        redact: {
+          paths: [
+            "req.headers.authorization",
+            "req.headers.cookie",
+            'res.headers["set-cookie"]',
+          ],
+          remove: true,
+        },
+        autoLogging: {
+          ignore: (req) => req.url === "/api/v1/health",
+        },
+      },
     }),
     ThrottlerModule.forRoot([{ ttl: 15 * 60 * 1000, limit: 100 }]),
     ScheduleModule.forRoot(),
