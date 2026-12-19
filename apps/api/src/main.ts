@@ -2,15 +2,17 @@ import "./instrument";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Logger as PinoLogger } from "nestjs-pino";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
-    bufferLogs: false,
+    bufferLogs: true,
     rawBody: true,
   });
+  app.useLogger(app.get(PinoLogger));
   const config = app.get(ConfigService);
 
   app.getHttpAdapter().getInstance().set("trust proxy", 1);
