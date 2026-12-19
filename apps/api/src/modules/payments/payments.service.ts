@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Cron, CronExpression } from "@nestjs/schedule";
 import Stripe from "stripe";
 import { PrismaService } from "../../prisma/prisma.service";
 import { assertCanAccess } from "../../common/auth/ownership.util";
@@ -224,6 +225,43 @@ export class PaymentsService {
       where: { bookingId, status: { not: "paid" } },
       data: { status: "failed" },
     });
+  }
+
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async reconcilePendingSweep() {
+    const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const payments = await this.prisma.payment.findMany({
+      where: {
+        status: "pending",
+        providerIntentId: { not: null },
+        createdAt: { gte: cutoff },
+        booking: { status: "pending" },
+      },
+      select: { providerIntentId: true, bookingId: true },
+    });
+    if (payments.length === 0) return;
+
+    let confirmed = 0;
+    for (const p of payments) {
+      try {
+        const intent = await this.stripe.paymentIntents.retrieve(
+          p.providerIntentId!,
+        );
+        if (intent.status === "succeeded") {
+          await this.markPaid(intent);
+          confirmed++;
+        }
+      } catch (err) {
+        this.logger.error(
+          `Reconcile sweep: failed for booking ${p.bookingId}: ${String(err)}`,
+        );
+      }
+    }
+    if (confirmed > 0) {
+      this.logger.log(
+        `Reconcile sweep: confirmed ${confirmed}/${payments.length} pending booking(s)`,
+      );
+    }
   }
 
   async reconcile(bookingId: string, user: AuthUser) {
