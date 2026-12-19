@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
 import { Prisma, PricingRule, PricingRuleType, BookingStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { CreatePricingRuleDto } from "./dto/create-pricing-rule.dto";
@@ -44,11 +45,32 @@ export interface PricingQuote {
 
 @Injectable()
 export class PricingService {
+  private readonly logger = new Logger(PricingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
   ) {}
+
+  @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  async deactivateExpiredDateRangeRules() {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const result = await this.prisma.pricingRule.updateMany({
+      where: {
+        type: PricingRuleType.date_range,
+        active: true,
+        endDate: { lt: today },
+      },
+      data: { active: false },
+    });
+    if (result.count > 0) {
+      this.logger.log(
+        `Deactivated ${result.count} expired date_range pricing rule(s)`,
+      );
+    }
+  }
 
   async quoteStay(params: {
     roomTypeId: string;
