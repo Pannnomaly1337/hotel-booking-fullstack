@@ -14,6 +14,7 @@ module.exports = {
   },
   moduleNameMapper: {
     "^@repo/types$": "<rootDir>/../../../packages/types/src/index.ts",
+    "^@nestjs/schedule$": "<rootDir>/../test/mocks/nestjs-schedule.ts",
   },
   collectCoverageFrom: ["**/*.(t|j)s", "!**/*.module.ts", "!main.ts", "!instrument.ts"],
   coverageDirectory: "../coverage",
