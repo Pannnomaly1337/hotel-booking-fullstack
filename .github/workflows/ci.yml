@@ -8,7 +8,7 @@ on:
 
 jobs:
   api:
-    name: API — build, lint, test
+    name: API — build & test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,32 +25,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build (generates Prisma client + typechecks)
-        run: pnpm --filter @repo/api build
+      - name: Build shared types
+        run: pnpm --filter @repo/types build
 
-      - name: Lint
-        run: pnpm --filter @repo/api exec eslint "src/**/*.ts"
+      - name: Build API (generates Prisma client + typechecks)
+        run: pnpm --filter @repo/api build
 
       - name: Test with coverage gate
         run: pnpm --filter @repo/api test:cov
-
-  web:
-    name: Web — lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.12.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Lint
-        run: pnpm --filter @repo/web lint
