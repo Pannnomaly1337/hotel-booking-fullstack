@@ -1,4 +1,4 @@
-import { UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { AuthService } from "./auth.service";
 
@@ -7,13 +7,20 @@ const mockedCompare = bcrypt.compare as unknown as jest.Mock;
 
 function makeService() {
   const prisma = {
-    user: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn(), update: jest.fn() },
     refreshToken: {
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    passwordResetToken: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    $transaction: jest.fn().mockResolvedValue([]),
   };
   const jwt = {
     sign: jest.fn().mockReturnValue("signed.jwt.token"),
@@ -21,8 +28,14 @@ function makeService() {
     decode: jest.fn().mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 }),
   };
   const config = { get: jest.fn().mockReturnValue("test-secret") };
-  const service = new AuthService(prisma as never, jwt as never, config as never);
-  return { service, prisma, jwt };
+  const mail = { send: jest.fn() };
+  const service = new AuthService(
+    prisma as never,
+    jwt as never,
+    config as never,
+    mail as never,
+  );
+  return { service, prisma, jwt, mail };
 }
 
 const activeUser = (over: Record<string, unknown> = {}) => ({
@@ -124,5 +137,77 @@ describe("AuthService.hashToken", () => {
   it("produces different digests for different tokens", () => {
     const { service } = makeService();
     expect(service.hashToken("token-a")).not.toBe(service.hashToken("token-b"));
+  });
+});
+
+describe("AuthService.requestPasswordReset — enumeration-safe", () => {
+  it("does nothing when the account does not exist", async () => {
+    const { service, prisma, mail } = makeService();
+    prisma.user.findUnique.mockResolvedValue(null);
+    await service.requestPasswordReset("nobody@test.com");
+    expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a disabled account", async () => {
+    const { service, prisma, mail } = makeService();
+    prisma.user.findUnique.mockResolvedValue(activeUser({ isActive: false }));
+    await service.requestPasswordReset("user@test.com");
+    expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it("creates a token and emails the reset link for an active account", async () => {
+    const { service, prisma, mail } = makeService();
+    prisma.user.findUnique.mockResolvedValue(activeUser());
+    await service.requestPasswordReset("user@test.com");
+    expect(prisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
+    expect(mail.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuthService.resetPassword", () => {
+  const validToken = () => ({
+    id: "t1",
+    userId: "u1",
+    usedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+
+  it("rejects an unknown token", async () => {
+    const { service, prisma } = makeService();
+    prisma.passwordResetToken.findUnique.mockResolvedValue(null);
+    await expect(service.resetPassword("bad", "newpassword")).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it("rejects an already-used token", async () => {
+    const { service, prisma } = makeService();
+    prisma.passwordResetToken.findUnique.mockResolvedValue({
+      ...validToken(),
+      usedAt: new Date(),
+    });
+    await expect(service.resetPassword("tok", "newpassword")).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it("rejects an expired token", async () => {
+    const { service, prisma } = makeService();
+    prisma.passwordResetToken.findUnique.mockResolvedValue({
+      ...validToken(),
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    await expect(service.resetPassword("tok", "newpassword")).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it("updates the password and revokes sessions on a valid token", async () => {
+    const { service, prisma } = makeService();
+    prisma.passwordResetToken.findUnique.mockResolvedValue(validToken());
+    await service.resetPassword("tok", "newpassword");
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 });

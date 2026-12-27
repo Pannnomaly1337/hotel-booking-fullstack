@@ -73,6 +73,14 @@ function LoginInner() {
             <p className="text-xs text-danger">{errors.password.message}</p>
           )}
         </div>
+        <div className="text-right">
+          <Link
+            href="/forgot-password"
+            className="text-xs font-semibold text-brand"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
