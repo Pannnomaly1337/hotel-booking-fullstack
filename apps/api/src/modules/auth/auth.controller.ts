@@ -20,6 +20,8 @@ import { AuthService } from "./auth.service";
 import { UsersService } from "../users/users.service";
 import { accessCookieOptions, refreshCookieOptions } from "./cookie.util";
 import { LoginDto } from "./dto/login.dto";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
 
 @Controller("users/auth/cookie")
 export class AuthController {
@@ -86,6 +88,30 @@ export class AuthController {
   async me(@CurrentUser() current: AuthUser) {
     const user = await this.users.findByIdOrThrow(current.id);
     return { success: true, user: this.users.toPublicUser(user) };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post("forgot-password")
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.auth.requestPasswordReset(dto.email);
+    return {
+      success: true,
+      message: "If an account exists for that email, a reset link has been sent.",
+    };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post("reset-password")
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.auth.resetPassword(dto.token, dto.password);
+    return {
+      success: true,
+      message: "Your password has been reset. You can now log in.",
+    };
   }
 
   // ---- cookie helpers ----

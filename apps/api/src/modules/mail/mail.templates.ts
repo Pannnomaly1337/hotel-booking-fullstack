@@ -89,3 +89,33 @@ Aurelia`;
     text,
   };
 }
+
+export interface PasswordResetEmailInput {
+  firstName: string;
+  email: string;
+  resetUrl: string;
+}
+
+export function passwordResetEmail(i: PasswordResetEmailInput): MailInput {
+  const lines = [
+    `Hi ${i.firstName},`,
+    `We received a request to reset your Aurelia password.`,
+    `<a href="${i.resetUrl}" style="color:#6b4df6">Click here to reset your password</a>`,
+    `This link expires in 1 hour and can be used once.`,
+    `If you didn't request this, you can safely ignore this email.`,
+  ];
+  const text = `Hi ${i.firstName},
+
+We received a request to reset your Aurelia password.
+Reset it here: ${i.resetUrl}
+
+This link expires in 1 hour and can be used once.
+If you didn't request this, you can safely ignore this email.
+Aurelia`;
+  return {
+    to: i.email,
+    subject: "Reset your Aurelia password",
+    html: shell("Password reset", lines),
+    text,
+  };
+}

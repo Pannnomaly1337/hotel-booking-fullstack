@@ -19,6 +19,7 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string().min(1, "STRIPE_SECRET_KEY is required"),
   STRIPE_WEBHOOK_SECRET: z.string().default(""),
   CORS_ORIGINS: z.string().default("http://localhost:3001"),
+  FRONTEND_URL: z.string().default("http://localhost:3001"),
   COOKIE_DOMAIN: z.string().optional().default(""),
   RESEND_API_KEY: z.string().default(""),
   MAIL_FROM: z.string().default("Aurelia <onboarding@resend.dev>"),
