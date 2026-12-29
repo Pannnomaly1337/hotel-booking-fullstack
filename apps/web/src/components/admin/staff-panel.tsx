@@ -239,7 +239,7 @@ export function StaffPanel() {
                   ? "Saving…"
                   : mode === "edit"
                     ? "Save changes"
-                    : "Create"}
+                    : "Create staff"}
               </Button>
               <Button variant="secondary" onClick={close} disabled={saving}>
                 Cancel

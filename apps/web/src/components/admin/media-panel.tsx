@@ -88,7 +88,7 @@ function RoomTypeImages({
               "rounded-lg border px-3 py-1.5 text-sm font-semibold",
               uploading || atMax
                 ? "cursor-not-allowed border-border/50 text-faint"
-                : "cursor-pointer border-border hover:border-brand/60",
+                : "border-border hover:border-brand/60",
             )}
           >
             {uploading ? "Uploading…" : atMax ? "Max 10 images" : "Upload image"}
