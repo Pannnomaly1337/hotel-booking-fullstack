@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 import { SiteNav } from "@/components/site-nav";
 
 const LEAD_TABS = [
-  { href: "/manage/pricing", label: "Pricing rules" },
   { href: "/manage/analytics", label: "Analytics" },
+  { href: "/manage/media", label: "Media" },
+  { href: "/manage/pricing", label: "Pricing rules" },
 ];
 
 const ADMIN_TABS = [{ href: "/manage/settings", label: "Settings" }];
