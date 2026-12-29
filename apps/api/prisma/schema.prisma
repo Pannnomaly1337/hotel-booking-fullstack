@@ -175,6 +175,8 @@ model Booking {
   discountAmount Decimal @default(0) @db.Decimal(10, 2)
   totalAmount    Decimal @db.Decimal(10, 2)
   refundableUntil DateTime?
+  policyAcceptedAt DateTime?
+  policyVersion    String?
   expiresAt DateTime?
   status    BookingStatus @default(pending)
   payment   Payment?

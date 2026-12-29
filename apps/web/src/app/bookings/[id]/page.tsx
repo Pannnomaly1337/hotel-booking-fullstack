@@ -135,7 +135,13 @@ function CancelBlock({
 }) {
   const cancel = useCancelBooking();
   const [confirm, setConfirm] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const closeConfirm = () => {
+    setConfirm(false);
+    setAgreed(false);
+  };
 
   const doCancel = async () => {
     setErr(null);
@@ -144,7 +150,7 @@ function CancelBlock({
       onCancelled(res.refund);
     } catch (e) {
       setErr(errMsg(e, "Could not cancel"));
-      setConfirm(false);
+      closeConfirm();
     }
   };
 
@@ -158,17 +164,25 @@ function CancelBlock({
       ) : (
         <div className="space-y-3">
           <p className="text-xs text-faint">{cancelPolicyNote(refundPreview)}</p>
+          <label className="flex items-start gap-3 text-xs text-dim">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+            />
+            <span>I understand the refund terms above and want to cancel.</span>
+          </label>
           <div className="flex items-center gap-3">
-            <span className="text-sm text-muted">Cancel this booking?</span>
             <Button
               variant="danger"
               size="sm"
               onClick={doCancel}
-              disabled={cancel.isPending}
+              disabled={cancel.isPending || !agreed}
             >
               {cancel.isPending ? "Cancelling…" : "Yes, cancel"}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+            <Button variant="ghost" size="sm" onClick={closeConfirm}>
               Keep it
             </Button>
           </div>

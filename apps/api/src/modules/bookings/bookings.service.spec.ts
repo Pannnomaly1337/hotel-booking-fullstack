@@ -126,3 +126,45 @@ describe("BookingsService.reserveInLock — overbooking guard", () => {
     expect(result).toEqual({ id: "bk1" });
   });
 });
+
+describe("BookingsService.create — refund-policy consent", () => {
+  const actor = { kind: "user", id: "u1" } as never;
+  const booker = { id: "u1" } as never;
+
+  it("rejects an online booking that did not accept the policy", async () => {
+    const { service } = makeService();
+    await expect(
+      service.create(baseDto() as never, booker, actor),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("stamps the policy version and acceptance time when accepted", async () => {
+    const { service, prisma, rooms, pricing } = makeService();
+    prisma.roomType.findUnique.mockResolvedValue({
+      id: "rt1",
+      maxAdults: 2,
+      maxChildren: 2,
+    });
+    pricing.quoteStay.mockResolvedValue({
+      roomSubtotal: new Prisma.Decimal(1000),
+    });
+    rooms.availableRoomCount.mockResolvedValue(1);
+    prisma.booking.create.mockResolvedValue({ id: "bk1" });
+
+    await service.create(
+      baseDto({
+        policyAccepted: true,
+        guestFirstName: "Ann",
+        guestLastName: "Lee",
+        guestEmail: "ann@example.com",
+        guestPhone: "0900000000",
+      }) as never,
+      booker,
+      actor,
+    );
+
+    const data = prisma.booking.create.mock.calls[0][0].data;
+    expect(data.policyVersion).toBe("refund-v1");
+    expect(data.policyAcceptedAt).toBeInstanceOf(Date);
+  });
+});

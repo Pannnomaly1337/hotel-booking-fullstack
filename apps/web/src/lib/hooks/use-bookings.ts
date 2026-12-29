@@ -19,6 +19,7 @@ export interface CreateBookingInput {
   guestPhone: string;
   guestCountry?: string;
   specialRequest?: string;
+  policyAccepted: boolean;
 }
 
 export type RefundPreview = {

@@ -14,15 +14,22 @@ import { safeInternalPath } from "@/lib/utils";
 import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 
-const schema = z.object({
-  firstName: z.string().min(1, "Required"),
-  lastName: z.string().min(1, "Required"),
-  email: z.string().email("Invalid email"),
-  phone: z.string().optional(),
-  password: z.string().min(8, "At least 8 characters"),
-});
+const schema = z
+  .object({
+    firstName: z.string().min(1, "Required"),
+    lastName: z.string().min(1, "Required"),
+    email: z.string().email("Invalid email"),
+    password: z.string().min(8, "At least 8 characters"),
+    confirm: z.string(),
+    phone: z.string().optional(),
+  })
+  .refine((d) => d.password === d.confirm, {
+    message: "Passwords do not match",
+    path: ["confirm"],
+  });
 type FormValues = z.infer<typeof schema>;
 
 function RegisterInner() {
@@ -39,7 +46,8 @@ function RegisterInner() {
   const onSubmit = async (v: FormValues) => {
     setErr(null);
     try {
-      await api.post("/users", v);
+      const { confirm: _confirm, ...payload } = v;
+      await api.post("/users", payload);
       const user = await login({ email: v.email, password: v.password });
       router.push(next || homeForRole(user?.role));
     } catch (e) {
@@ -90,20 +98,30 @@ function RegisterInner() {
           )}
         </div>
         <div className={field}>
-          <Label htmlFor="phone">Phone (optional)</Label>
-          <Input id="phone" {...register("phone")} />
-        </div>
-        <div className={field}>
           <Label htmlFor="password">Password</Label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             {...register("password")}
           />
           {errors.password && (
             <p className="text-xs text-danger">{errors.password.message}</p>
           )}
+        </div>
+        <div className={field}>
+          <Label htmlFor="confirm">Confirm password</Label>
+          <PasswordInput
+            id="confirm"
+            autoComplete="new-password"
+            {...register("confirm")}
+          />
+          {errors.confirm && (
+            <p className="text-xs text-danger">{errors.confirm.message}</p>
+          )}
+        </div>
+        <div className={field}>
+          <Label htmlFor="phone">Phone (optional)</Label>
+          <Input id="phone" {...register("phone")} />
         </div>
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? "Creating…" : "Create account"}
