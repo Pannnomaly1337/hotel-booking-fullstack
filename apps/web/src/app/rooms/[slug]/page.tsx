@@ -21,6 +21,7 @@ import { usePricingQuote } from "@/lib/hooks/use-pricing";
 import { PricePreview } from "@/components/price-preview";
 import { useRoomReviews } from "@/lib/hooks/use-reviews";
 import { StarRating } from "@/components/star-rating";
+import { RoomGallery } from "@/components/room-gallery";
 import type { PublicUser } from "@repo/types";
 
 function makeSchema(maxAdults: number, maxChildren: number) {
@@ -431,7 +432,7 @@ function RoomDetailContent() {
   return (
     <main className="grid grid-cols-1 gap-10 px-6 py-10 md:px-18 lg:grid-cols-[1.4fr_1fr]">
       <div>
-        <div className="mb-6 h-80 rounded-2xl border border-border bg-[#241a3a]" />
+        <RoomGallery images={room.images} alt={room.name} />
         <h1 className="font-display text-3xl font-semibold">{room.name}</h1>
         <p className="mt-1 text-sm text-dim">
           {room.bedType} · {room.sizeSqm} sqm · up to {room.maxAdults} adults /{" "}
