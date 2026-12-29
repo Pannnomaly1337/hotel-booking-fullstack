@@ -66,6 +66,7 @@ function BookingPanel({
   const router = useRouter();
   const createBooking = useCreateBooking();
   const [err, setErr] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const [drift, setDrift] = useState<{
     bookingId: string;
     was: string;
@@ -109,6 +110,7 @@ function BookingPanel({
       const booking = await createBooking.mutateAsync({
         roomTypeId: room.id,
         ...v,
+        policyAccepted: agreed,
       });
       if (
         previewSubtotal != null &&
@@ -252,13 +254,28 @@ function BookingPanel({
           </Button>
         </div>
       ) : (
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={createBooking.isPending}
-        >
-          {createBooking.isPending ? "Reserving…" : "Reserve"}
-        </Button>
+        <>
+          <label className="flex items-start gap-3 rounded-lg border border-border-2 bg-surface/50 p-3 text-xs text-dim">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+            />
+            <span>
+              I understand the cancellation policy: full refund if cancelled 7+
+              days before check-in, 50% within 3–6 days, and no refund within 2
+              days of check-in.
+            </span>
+          </label>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={createBooking.isPending || !agreed}
+          >
+            {createBooking.isPending ? "Reserving…" : "Reserve"}
+          </Button>
+        </>
       )}
     </form>
   );

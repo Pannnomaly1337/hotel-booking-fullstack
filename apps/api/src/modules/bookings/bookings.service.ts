@@ -9,7 +9,7 @@ import { randomBytes } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RoomsService } from "../rooms/rooms.service";
 import { PaymentsService } from "../payments/payments.service";
-import { previewRefund } from "../payments/refund.util";
+import { previewRefund, REFUND_POLICY_VERSION } from "../payments/refund.util";
 import { PricingService } from "../pricing/pricing.service";
 import { AuditService } from "../audit/audit.service";
 import type { AuditActor } from "../audit/audit.types";
@@ -145,6 +145,11 @@ export class BookingsService {
   }
 
   async create(dto: CreateBookingDto, booker: AuthUser, actor: AuditActor) {
+    if (dto.policyAccepted !== true) {
+      throw new BadRequestException(
+        "You must accept the cancellation policy to continue",
+      );
+    }
     const p = await this.validateAndPrice(dto);
     const expiresAt = new Date(Date.now() + PENDING_HOLD_MINUTES * 60 * 1000);
 
@@ -165,6 +170,8 @@ export class BookingsService {
       totalAmount: p.totalAmount,
       status: "pending",
       expiresAt,
+      policyAcceptedAt: new Date(),
+      policyVersion: REFUND_POLICY_VERSION,
     });
     this.audit.record({
       actor,
