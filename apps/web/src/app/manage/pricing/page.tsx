@@ -101,6 +101,7 @@ export default function PricingRulesPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [err, setErr] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -172,7 +173,8 @@ export default function PricingRulesPage() {
     updateRule.mutate({ id: r.id, input: { active: !r.active } });
 
   const remove = (r: PricingRule) => {
-    if (confirm(`Delete rule "${r.name}"?`)) deleteRule.mutate(r.id);
+    deleteRule.mutate(r.id);
+    setConfirmId(null);
   };
 
   const roomTypeName = (id: string | null) =>
@@ -191,16 +193,7 @@ export default function PricingRulesPage() {
         <Card>
           <CardBody>
             <form onSubmit={submit} className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold">{editing ? "Edit rule" : "New rule"}</h3>
-                <button
-                  type="button"
-                  onClick={close}
-                  className="text-sm text-dim hover:text-fg"
-                >
-                  Cancel
-                </button>
-              </div>
+              <h3 className="font-semibold">{editing ? "Edit rule" : "New rule"}</h3>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
@@ -385,9 +378,14 @@ export default function PricingRulesPage() {
 
               {err && <p className="text-sm text-danger">{err}</p>}
 
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving…" : editing ? "Save changes" : "Create rule"}
-              </Button>
+              <div className="flex gap-3">
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving…" : editing ? "Save changes" : "Create rule"}
+                </Button>
+                <Button type="button" variant="secondary" onClick={close}>
+                  Cancel
+                </Button>
+              </div>
             </form>
           </CardBody>
         </Card>
@@ -431,12 +429,37 @@ export default function PricingRulesPage() {
                   >
                     {r.active ? "Active" : "Inactive"}
                   </button>
-                  <Button variant="secondary" size="sm" onClick={() => startEdit(r)}>
-                    Edit
-                  </Button>
-                  <Button variant="danger" size="sm" onClick={() => remove(r)}>
-                    Delete
-                  </Button>
+                  {confirmId === r.id ? (
+                    <>
+                      <Button variant="danger" size="sm" onClick={() => remove(r)}>
+                        Confirm delete
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => startEdit(r)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setConfirmId(r.id)}
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  )}
                 </div>
               </li>
             );

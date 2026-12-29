@@ -102,12 +102,25 @@ export function PricingSettingsPanel() {
             </p>
           </div>
 
-          <Button
-            onClick={save}
-            disabled={!dirty || invalid || update.isPending}
-          >
-            {update.isPending ? "Saving…" : "Save"}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={save}
+              disabled={!dirty || invalid || update.isPending}
+            >
+              {update.isPending ? "Saving…" : "Save changes"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setValue(current);
+                setErr(null);
+                setSaved(false);
+              }}
+              disabled={!dirty || update.isPending}
+            >
+              Cancel
+            </Button>
+          </div>
         </CardBody>
       </Card>
 
