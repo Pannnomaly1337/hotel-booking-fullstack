@@ -303,7 +303,7 @@ export function RoomTypesPanel() {
 
             <div className="flex gap-3">
               <Button onClick={submit} disabled={saving}>
-                {saving ? "Saving…" : editing ? "Save changes" : "Create"}
+                {saving ? "Saving…" : editing ? "Save changes" : "Create room type"}
               </Button>
               <Button variant="secondary" onClick={close} disabled={saving}>
                 Cancel
@@ -344,16 +344,7 @@ export function RoomTypesPanel() {
                 >
                   Edit
                 </Button>
-                {t.archivedAt ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => toggleArchive(t)}
-                    disabled={archiveType.isPending}
-                  >
-                    Restore
-                  </Button>
-                ) : archiveId === t.id ? (
+                {archiveId === t.id ? (
                   <>
                     <Button
                       size="sm"
@@ -371,20 +362,7 @@ export function RoomTypesPanel() {
                       Cancel
                     </Button>
                   </>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setRowErr(null);
-                      setConfirmId(null);
-                      setArchiveId(t.id);
-                    }}
-                  >
-                    Archive
-                  </Button>
-                )}
-                {confirmId === t.id ? (
+                ) : confirmId === t.id ? (
                   <>
                     <Button
                       size="sm"
@@ -392,7 +370,7 @@ export function RoomTypesPanel() {
                       onClick={() => remove(t.id)}
                       disabled={deleteType.isPending}
                     >
-                      Confirm
+                      Confirm delete
                     </Button>
                     <Button
                       size="sm"
@@ -403,17 +381,41 @@ export function RoomTypesPanel() {
                     </Button>
                   </>
                 ) : (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() => {
-                      setRowErr(null);
-                      setArchiveId(null);
-                      setConfirmId(t.id);
-                    }}
-                  >
-                    Delete
-                  </Button>
+                  <>
+                    {t.archivedAt ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => toggleArchive(t)}
+                        disabled={archiveType.isPending}
+                      >
+                        Restore
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setRowErr(null);
+                          setConfirmId(null);
+                          setArchiveId(t.id);
+                        }}
+                      >
+                        Archive
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        setRowErr(null);
+                        setArchiveId(null);
+                        setConfirmId(t.id);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </>
                 )}
               </div>
             </CardBody>

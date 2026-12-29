@@ -137,7 +137,7 @@ export function RoomsPanel() {
           </select>
           {!open && (
             <Button size="sm" onClick={() => setOpen(true)}>
-              Add room
+              New room
             </Button>
           )}
         </div>
@@ -182,7 +182,7 @@ export function RoomsPanel() {
             {err && <p className="text-sm text-danger">{err}</p>}
             <div className="flex gap-3">
               <Button onClick={submit} disabled={createRoom.isPending}>
-                {createRoom.isPending ? "Saving…" : "Create"}
+                {createRoom.isPending ? "Saving…" : "Create room"}
               </Button>
               <Button
                 variant="secondary"
@@ -237,7 +237,7 @@ export function RoomsPanel() {
                     onClick={() => saveEdit(r.id)}
                     disabled={updateRoom.isPending}
                   >
-                    {updateRoom.isPending ? "Saving…" : "Save"}
+                    {updateRoom.isPending ? "Saving…" : "Save changes"}
                   </Button>
                   <Button
                     size="sm"
@@ -274,7 +274,7 @@ export function RoomsPanel() {
                         onClick={() => remove(r.id)}
                         disabled={deleteRoom.isPending}
                       >
-                        Confirm
+                        Confirm delete
                       </Button>
                       <Button
                         size="sm"
