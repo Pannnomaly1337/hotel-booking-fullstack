@@ -230,6 +230,24 @@ export class RoomsService {
     return after;
   }
 
+  async updateRoomTypeImages(id: string, images: string[], actor: AuditActor) {
+    const before = await this.prisma.roomType.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Room type not found");
+    const after = await this.prisma.roomType.update({
+      where: { id },
+      data: { images },
+    });
+    this.audit.record({
+      actor,
+      action: "images_updated",
+      entity: "room_type",
+      entityId: id,
+      before: { images: before.images },
+      after: { images: after.images },
+    });
+    return after;
+  }
+
   async archiveRoomType(
     id: string,
     dto: ArchiveRoomTypeDto,
