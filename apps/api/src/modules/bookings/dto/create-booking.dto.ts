@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsInt,
@@ -60,4 +61,8 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(50)
   estimatedArrival?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  policyAccepted?: boolean;
 }

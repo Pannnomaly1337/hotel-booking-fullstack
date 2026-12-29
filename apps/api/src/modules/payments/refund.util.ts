@@ -1,3 +1,5 @@
+export const REFUND_POLICY_VERSION = "refund-v1";
+
 const REFUND_TIERS = [
   { minDaysBefore: 7, percent: 100 },
   { minDaysBefore: 3, percent: 50 },
