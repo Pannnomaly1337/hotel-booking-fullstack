@@ -110,6 +110,7 @@ function BookingPanel({
       const booking = await createBooking.mutateAsync({
         roomTypeId: room.id,
         ...v,
+        policyAccepted: agreed,
       });
       if (
         previewSubtotal != null &&

@@ -72,7 +72,7 @@ export function useUpdateRoomStatus() {
 export function useCreateWalkIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: CreateBookingInput) => {
+    mutationFn: async (input: Omit<CreateBookingInput, "policyAccepted">) => {
       const { data } = await api.post<ApiResponse<Booking>>(
         "/bookings/walk-in",
         input,
