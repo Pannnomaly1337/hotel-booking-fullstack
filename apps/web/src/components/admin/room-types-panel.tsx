@@ -85,6 +85,7 @@ export function RoomTypesPanel() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [err, setErr] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [archiveId, setArchiveId] = useState<string | null>(null);
   const [rowErr, setRowErr] = useState<{ id: string; msg: string } | null>(null);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
@@ -172,8 +173,11 @@ export function RoomTypesPanel() {
     archiveType.mutate(
       { id: t.id, archived: !t.archivedAt },
       {
-        onError: (e) =>
-          setRowErr({ id: t.id, msg: apiErrorMessage(e, "Could not update") }),
+        onSuccess: () => setArchiveId(null),
+        onError: (e) => {
+          setArchiveId(null);
+          setRowErr({ id: t.id, msg: apiErrorMessage(e, "Could not update") });
+        },
       },
     );
   };
@@ -340,14 +344,46 @@ export function RoomTypesPanel() {
                 >
                   Edit
                 </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => toggleArchive(t)}
-                  disabled={archiveType.isPending}
-                >
-                  {t.archivedAt ? "Restore" : "Archive"}
-                </Button>
+                {t.archivedAt ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => toggleArchive(t)}
+                    disabled={archiveType.isPending}
+                  >
+                    Restore
+                  </Button>
+                ) : archiveId === t.id ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => toggleArchive(t)}
+                      disabled={archiveType.isPending}
+                    >
+                      Confirm archive
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setArchiveId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setRowErr(null);
+                      setConfirmId(null);
+                      setArchiveId(t.id);
+                    }}
+                  >
+                    Archive
+                  </Button>
+                )}
                 {confirmId === t.id ? (
                   <>
                     <Button
@@ -372,6 +408,7 @@ export function RoomTypesPanel() {
                     variant="danger"
                     onClick={() => {
                       setRowErr(null);
+                      setArchiveId(null);
                       setConfirmId(t.id);
                     }}
                   >
