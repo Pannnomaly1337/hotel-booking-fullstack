@@ -26,7 +26,7 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!isAdmin(user?.role)) router.replace("/manage/pricing");
+    if (!isAdmin(user?.role)) router.replace("/manage/analytics");
   }, [authLoading, user, router]);
 
   if (!isAdmin(user?.role)) {

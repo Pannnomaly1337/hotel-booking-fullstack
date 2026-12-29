@@ -37,7 +37,7 @@ export function SiteNav() {
               </Link>
             )}
             {isManager(user.role) && (
-              <Link href="/manage/pricing" className="hover:text-fg">
+              <Link href="/manage/analytics" className="hover:text-fg">
                 Manage
               </Link>
             )}

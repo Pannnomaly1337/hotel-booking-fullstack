@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // Transpile the shared workspace package.
   transpilePackages: ["@repo/types"],
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "**" }],
+    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
   },
   async rewrites() {
     return [

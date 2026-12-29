@@ -24,6 +24,9 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().default(""),
   MAIL_FROM: z.string().default("Aurelia <onboarding@resend.dev>"),
   SENTRY_DSN: z.string().default(""),
+  CLOUDINARY_CLOUD_NAME: z.string().default(""),
+  CLOUDINARY_API_KEY: z.string().default(""),
+  CLOUDINARY_API_SECRET: z.string().default(""),
 });
 
 export type Env = z.infer<typeof envSchema>;
