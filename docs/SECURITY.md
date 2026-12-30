@@ -13,7 +13,7 @@ DTO validation) rather than per-route patches.
 | 3 | 🔴 Critical | **`updateBooking` (PATCH) had no auth** → modify any booking by its confirmation number. | Requires auth + owner-or-admin check in the service. |
 | 4 | 🔴 Critical | **`updateUser`/`deleteUser` had no ownership/role check**, and `req.body` went straight into `findByIdAndUpdate` → any user could set `role: "admin"` (privilege escalation / mass assignment). | Owner-or-admin enforced; `role` only applied when requester is admin; `ValidationPipe({ whitelist, forbidNonWhitelisted })` strips unknown fields. |
 | 5 | 🟠 High | **`getUsers` / `getUser` public** → anyone could dump all users. | `GET /users` is `@Roles("admin")`; `GET /users/:id` is self-or-admin. |
-| 6 | 🟠 High | **Contacts `getContacts` / `deleteContact` public** → read/delete every contact message. | Admin-only; only `POST /contacts` stays public (the form). |
+| 6 | 🟠 High | **Contacts `getContacts` / `deleteContact` public** → read/delete every contact message. | The contact-message feature was dropped; the contact page is now static (tel / email / social), so there is no endpoint to expose. |
 | 7 | 🟠 High | **Error handler returned `err.stack`** to the client → leaked file paths & code structure. | `AllExceptionsFilter` never sends the stack; it's logged server-side only. |
 | 8 | 🟡 Medium | **Password updates via `findByIdAndUpdate` bypassed the hash hook** → plaintext passwords stored. | `UsersService.update` re-hashes with bcrypt whenever `password` is present. |
 | 9 | 🟡 Medium | **No real input validation** (presence checks only). | `class-validator` DTOs on every endpoint + global `ValidationPipe`. |
@@ -24,6 +24,8 @@ DTO validation) rather than per-route patches.
 ## Endpoint auth matrix (new API)
 
 `🔓 public · 👤 any logged-in user · 🧍 owner-or-admin · 🛡️ admin only`
+
+Role-restricted endpoints list their allowed roles (e.g. *manager/admin*). Every non-🔓 route requires a valid session — `JwtAuthGuard` is global, so the API is **auth-by-default**.
 
 ### `users`
 | Method | Path | Access |
@@ -37,32 +39,97 @@ DTO validation) rather than per-route patches.
 | PATCH | `/users/:id` | 🧍 (role change → 🛡️) |
 | DELETE | `/users/:id` | 🧍 |
 
-### `rooms`
+### `room-types` (public catalog)
 | Method | Path | Access |
 |---|---|---|
-| GET | `/rooms` | 🔓 |
-| GET | `/rooms/:roomNumber` | 🔓 |
+| GET | `/room-types` | 🔓 |
+| GET | `/room-types/search` | 🔓 |
+| GET | `/room-types/:slug` | 🔓 |
+
+### `room-types` (admin + media)
+| Method | Path | Access |
+|---|---|---|
+| GET | `/room-types/manage/all` | 🛡️ |
+| POST | `/room-types` | 🛡️ |
+| PATCH | `/room-types/:id` | 🛡️ |
+| PATCH | `/room-types/:id/archive` | 🛡️ |
+| DELETE | `/room-types/:id` | 🛡️ |
+| POST | `/room-types/:id/images/signature` | manager/admin |
+| PUT | `/room-types/:id/images` | manager/admin |
+
+### `rooms` (physical rooms — staff ops)
+| Method | Path | Access |
+|---|---|---|
+| GET | `/rooms` | frontdesk/housekeeping/manager/admin |
 | POST | `/rooms` | 🛡️ |
-| PATCH | `/rooms/:roomNumber` | 🛡️ |
-| DELETE | `/rooms/:roomNumber` | 🛡️ |
+| PATCH | `/rooms/:id` | 🛡️ |
+| DELETE | `/rooms/:id` | 🛡️ |
+| PATCH | `/rooms/:id/status` | housekeeping/manager/admin |
 
 ### `bookings`
 | Method | Path | Access |
 |---|---|---|
 | POST | `/bookings` | 👤 (userId from token) |
-| GET | `/bookings/my-bookings` | 👤 |
-| GET | `/bookings` | 🛡️ |
-| GET | `/bookings/:cnumber` | 🧍 |
-| PATCH | `/bookings/:cnumber` | 🧍 |
-| DELETE | `/bookings/:cnumber` | 🧍 |
+| POST | `/bookings/walk-in` | frontdesk/manager/admin |
+| GET | `/bookings` (mine) | 👤 |
+| GET | `/bookings/all` | frontdesk/manager/admin |
+| GET | `/bookings/:id` | 🧍 |
+| POST | `/bookings/:id/cancel` | 🧍 |
+| POST | `/bookings/:id/resend-confirmation` | 🧍 |
+| POST | `/bookings/:id/check-in` | frontdesk/manager/admin |
+| POST | `/bookings/:id/check-out` | frontdesk/manager/admin |
 
-### `contacts`
+### `pricing`
 | Method | Path | Access |
 |---|---|---|
-| POST | `/contacts` | 🔓 |
-| GET | `/contacts` | 🛡️ |
-| GET | `/contacts/:id` | 🛡️ |
-| DELETE | `/contacts/:id` | 🛡️ |
+| GET | `/pricing/quote` | 🔓 |
+| GET | `/pricing/rules` | manager/admin |
+| GET | `/pricing/rules/:id` | manager/admin |
+| POST | `/pricing/rules` | manager/admin |
+| PATCH | `/pricing/rules/:id` | manager/admin |
+| DELETE | `/pricing/rules/:id` | manager/admin |
+
+### `payments`
+| Method | Path | Access |
+|---|---|---|
+| POST | `/payments/create-intent` | 👤 |
+| POST | `/payments/:bookingId/reconcile` | 👤 |
+| POST | `/payments/webhook` | 🔓 (Stripe signature-verified) |
+
+### `reviews`
+| Method | Path | Access |
+|---|---|---|
+| GET | `/reviews` | 🔓 |
+| GET | `/reviews/mine` | 👤 |
+| GET | `/reviews/booking/:bookingId` | 👤 |
+| POST | `/reviews` | 👤 |
+| PATCH | `/reviews/:id` | 🧍 (within edit window) |
+| DELETE | `/reviews/:id` | 🧍 |
+
+### `analytics`
+| Method | Path | Access |
+|---|---|---|
+| GET | `/analytics` | manager/admin |
+| GET | `/analytics/operations` | manager/admin |
+
+### `audit-logs`
+| Method | Path | Access |
+|---|---|---|
+| GET | `/audit-logs` | manager/admin |
+| GET | `/audit-logs/timeline/:entity/:entityId` | manager/admin |
+
+### `staff`
+| Method | Path | Access |
+|---|---|---|
+| GET | `/staff` | 🛡️ |
+| POST | `/staff` | 🛡️ |
+| PATCH | `/staff/:id` | 🛡️ |
+
+### `settings`
+| Method | Path | Access |
+|---|---|---|
+| GET | `/settings` | 🛡️ |
+| PATCH | `/settings/:key` | 🛡️ |
 
 ## Other hardening carried over / added
 - `helmet` for security headers.
