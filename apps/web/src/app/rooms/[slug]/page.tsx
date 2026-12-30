@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -10,11 +11,11 @@ import { serverFetch } from "@/lib/server-api";
 import type { RoomType } from "@repo/types";
 import type { RoomReviews } from "@/lib/hooks/use-reviews";
 
-function getRoom(slug: string) {
-  return serverFetch<RoomType>(`/room-types/${slug}`, {
+const getRoom = cache((slug: string) =>
+  serverFetch<RoomType>(`/room-types/${slug}`, {
     next: { revalidate: 60 },
-  });
-}
+  }),
+);
 
 const str = (v: string | string[] | undefined) =>
   Array.isArray(v) ? (v[0] ?? "") : (v ?? "");
@@ -26,7 +27,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const room = await getRoom(slug);
-  if (!room) return { title: "Room not found — Aurelia" };
+  if (!room)
+    return {
+      title: "Room not found — Aurelia",
+      description: "This room is unavailable. Browse all rooms at Aurelia.",
+    };
   return {
     title: `${room.name} — Aurelia`,
     description:
