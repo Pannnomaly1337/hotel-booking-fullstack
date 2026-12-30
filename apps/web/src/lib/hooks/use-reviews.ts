@@ -49,7 +49,7 @@ function invalidateReviews(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: MINE_KEY });
 }
 
-export function useRoomReviews(roomTypeId: string) {
+export function useRoomReviews(roomTypeId: string, initialData?: RoomReviews) {
   return useQuery({
     queryKey: ["reviews", roomTypeId],
     queryFn: async () => {
@@ -59,6 +59,7 @@ export function useRoomReviews(roomTypeId: string) {
       return data.data;
     },
     enabled: !!roomTypeId,
+    initialData,
   });
 }
 
